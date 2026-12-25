@@ -1,6 +1,6 @@
 // The real thing: talks to the Sundown contract on BNB's test network. It has the same shape as the practice engine,
 // so every screen works with either. Rules live in the contract; nothing here can loosen them.
-import { createPublicClient, createWalletClient, custom, decodeErrorResult, encodeFunctionData, http, parseAbi, zeroAddress, type Address, type Hex } from "viem";
+import { createPublicClient, createWalletClient, custom, decodeErrorResult, encodeFunctionData, http, parseAbi, parseAbiItem, zeroAddress, type Address, type Hex } from "viem";
 import { bscTestnet } from "viem/chains";
 import { ZamaSDK, memoryStorage } from "@zama-fhe/sdk"; import { web } from "@zama-fhe/sdk/web"; import { createConfig } from "@zama-fhe/sdk/viem"; import { bscTestnet as fhe } from "@zama-fhe/sdk/chains";
 import { DAY, RuleError, USE_WITHIN, type Change, type Entry, type Payee, type Pending, type Plan, type Setup } from "./engine"; import { LOCK_ABI } from "./abi"; import { DOORWORDS } from "./signin/door";
@@ -10,6 +10,7 @@ export const LOCK = "0x986dE86a32faC8D8B2B96a908f6935D986BfaF07".toLowerCase() a
 const T = parseAbi(["function mint(address,uint256)", "function approve(address,uint256) returns (bool)", "function allowance(address,address) view returns (uint256)", "function balanceOf(address) view returns (uint256)", "function wrap(address,uint256) returns (bytes32)", "function setOperator(address,uint48)", "function isOperator(address,address) view returns (bool)", "function confidentialBalanceOf(address) view returns (bytes32)"]);
 const UNIT = 10_000n, ZERO = "0x" + "0".repeat(64), KIND: Record<Change, number> = { limit: 0, waits: 1, friend: 2, close: 3 }, WINDOW = 7;
 const OP = "0x49628fd1471006c1482da88028e9ce4dbb080b815c9b0344d39e5a8e6ec1419f"; // UserOperationEvent
+const MINE = -1, ADDED = parseAbiItem("event PayeeAdded(address indexed owner, address indexed payee, uint64 readyAt)");
 const GRANT = 100_000; // cents of test money handed out at a time
 type Eth = { request(a: { method: string; params?: unknown[] }): Promise<any>; on?(e: string, f: () => void): void; pay?(to: string, data: string, gas: string): Promise<string> };
 const secs = (d: number) => Math.round(d * 86400), low = (a: string) => a.toLowerCase(), low0 = (a: string) => low(a) === zeroAddress;
@@ -69,9 +70,14 @@ export class Live {
     const [p, q, d, w, g, b] = await Promise.all([this.view("planOf", [this.me]), this.view("pendingOf", [this.me]), this.view("daysOf", [this.me]), this.pub.readContract({ address: TOKEN, abi: T, functionName: "confidentialBalanceOf", args: [this.me] }), this.pub.getBalance({ address: this.me }), this.pub.getBlock()]);
     this.pv = p; this.qv = q; this.dv = [...d]; this.wv = w; this.gas = g; this.shift = Number(b.timestamp) * 1000 - Date.now(); if (Math.abs(this.shift) < 15000) this.shift = 0;
     this.planLive = p.active; const id = Number(p.id);
-    if (p.active && this.notes.plan !== id) { this.notes.plan = id; this.notes.people = []; this.notes.history = []; this.notes.setAt ||= this.now; this.keep(); }
+    if (p.active && this.notes.plan !== id) { if (this.notes.plan !== MINE) { this.notes.people = await this.find(); this.notes.history = []; } this.notes.plan = id; this.notes.setAt ||= this.now; this.keep(); }
+    if (p.active && !this.notes.people.includes(this.me)) this.notes.people = [this.me, ...this.notes.people]; // only shows if the contract agrees
     this.ready = {}; if (p.active) await Promise.all(this.notes.people.map(async (a) => { this.ready[a] = Number(await this.view("payeeReadyAt", [this.me, a])) * 1000; }));
-    this.build();
+    if (!this.opened || !this.sealed().length) this.build(); // otherwise keep the old numbers on screen until the new ones are open
+  }
+  /** On a new device: people added in the last day or so. Older ones come back when their address is typed in again. */
+  private async find(): Promise<string[]> {
+    try { const n = await this.pub.getBlockNumber(), l = (await Promise.all(Array.from({ length: 20 }, (_, i) => this.pub.getLogs({ address: LOCK, event: ADDED, args: { owner: this.me }, fromBlock: n - BigInt(i + 1) * 9000n + 1n, toBlock: n - BigInt(i) * 9000n }).catch(() => [])))).flat(); return [...new Set(l.map((x) => low(x.args.payee!)))]; } catch { return []; }
   }
   get hasPlan() { return this.planLive; }
   /** Sealed values this screen needs that haven't been opened. */
@@ -146,8 +152,9 @@ export class Live {
   async start(s: Setup & { friendAddr?: string }) {
     if (s.deposit > this.wallet) throw new RuleError("Your wallet does not have that much.");
     if (!this.planLive) { const [v, proof] = await this.seal(s.limit), people = s.payees.map((x) => low(x.addr)); if (new Set(people).size !== people.length) throw new RuleError("Two people have the same address.");
+      const old = this.notes; this.notes = { ...blank(), names: { ...old.names, ...Object.fromEntries(s.payees.map((x) => [low(x.addr), x.name])) }, people, note: s.note.trim(), friend: s.friend.trim(), setAt: this.now, plan: MINE }; this.keep(); // saved first, so closing the page halfway loses nothing
       await this.lock("startPlan", [v, proof, secs(s.payeeWait), secs(s.changeWait), s.friendAddr || zeroAddress, people], "1 of 3. Approve in your wallet: turn on your rules");
-      this.notes = { ...blank(), names: { ...this.notes.names, ...Object.fromEntries(s.payees.map((x) => [low(x.addr), x.name])) }, people, note: s.note.trim(), friend: s.friend.trim(), setAt: this.now, plan: Number((await this.view("planOf", [this.me])).id) }; this.keep(); await this.read(); }
+      await this.read(); }
     await this.deposit(s.deposit, true);
   }
   async deposit(c: number, first = false) {
