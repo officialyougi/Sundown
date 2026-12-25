@@ -11,7 +11,7 @@ await build({ ...base, entryPoints: ["src/launch.tsx"], outfile: `${OUT}/launch.
 copyFileSync(createRequire(import.meta.url).resolve("@zama-fhe/sdk/encrypt.worker.js"), `${OUT}/encrypt.worker.js`);
 const font = readFileSync("node_modules/@fontsource-variable/radio-canada-big/files/radio-canada-big-latin-wght-normal.woff2").toString("base64");
 const css = `@font-face{font-family:"Radio Canada Big Variable";font-weight:400 700;font-display:swap;src:url(data:font/woff2;base64,${font}) format("woff2")}\n` + readFileSync("src/style.css", "utf8");
-const ABOUT = "A private money lock. Set a weekly spending limit while you are calm, and be held to it later.";
+const ABOUT = "Stop 2am you from spending it all. Pick a weekly limit while you are thinking straight.";
 // Only this site's own code may run. It may reach BNB's test network and Zama's sealing service, nothing else.
 const ZAMA = "https://relayer.testnet.zama.org https://zama-mpc-testnet-public-efd88e2b.s3.eu-west-1.amazonaws.com https://ethereum-sepolia-rpc.publicnode.com";
 const page = (title, script, policy, extra = "") => `<!DOCTYPE html>
