@@ -1,0 +1,1 @@
+import{a as n}from"./p-TX5ZWTYE.js";import{e as i}from"./p-KU6CPBL7.js";var s=i(n(),1),m=Promise.withResolvers?.bind(Promise)??(()=>{let e,r;return{promise:new Promise(((o,t)=>{e=o,r=t})),resolve:e,reject:r}}),u=e=>{let r=(0,s.useRef)(e);return(0,s.useInsertionEffect)((()=>{r.current=e})),r};export{m as a,u as b};

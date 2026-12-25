@@ -3,7 +3,7 @@
 import { createPublicClient, createWalletClient, custom, decodeErrorResult, encodeFunctionData, http, parseAbi, zeroAddress, type Address, type Hex } from "viem";
 import { bscTestnet } from "viem/chains";
 import { ZamaSDK, memoryStorage } from "@zama-fhe/sdk"; import { web } from "@zama-fhe/sdk/web"; import { createConfig } from "@zama-fhe/sdk/viem"; import { bscTestnet as fhe } from "@zama-fhe/sdk/chains";
-import { DAY, RuleError, USE_WITHIN, type Change, type Entry, type Payee, type Pending, type Plan, type Setup } from "./engine"; import { LOCK_ABI } from "./abi";
+import { DAY, RuleError, USE_WITHIN, type Change, type Entry, type Payee, type Pending, type Plan, type Setup } from "./engine"; import { LOCK_ABI } from "./abi"; import { DOORWORDS } from "./signin/door";
 
 declare const __RPC__: string, __FAKE__: boolean;
 export const LOCK = "0x986dE86a32faC8D8B2B96a908f6935D986BfaF07".toLowerCase() as Address, TOKEN = "0xbD875FBC6048461f703691793049Da082CeF9e78" as Address, OPEN = "0xf468c93b4f9c5fc72698d0674b7c5c61ced124dc" as Address;
@@ -11,7 +11,6 @@ const T = parseAbi(["function mint(address,uint256)", "function approve(address,
 const UNIT = 10_000n, ZERO = "0x" + "0".repeat(64), KIND: Record<Change, number> = { limit: 0, waits: 1, friend: 2, close: 3 }, WINDOW = 7;
 const GRANT = 100_000; // cents of test money handed out at a time
 type Eth = { request(a: { method: string; params?: unknown[] }): Promise<any>; on?(e: string, f: () => void): void };
-export const provider = () => (window as any).ethereum as Eth | undefined;
 const secs = (d: number) => Math.round(d * 86400), low = (a: string) => a.toLowerCase(), low0 = (a: string) => low(a) === zeroAddress;
 /** Names, the note and the list of people stay on this device. Amounts are never stored. */
 type Notes = { names: Record<string, string>; people: string[]; note: string; friend: string; setAt: number; plan: number; history: { at: number; to: string; sealed: Hex }[] };
@@ -23,7 +22,7 @@ const WORDS: Record<string, string> = {
   ChangeExpired: "This approval expired. Ask again.", AlreadyExtended: "You already asked for more time.", TooLate: "Too late. The wait is over.", CloseCannotBeRefused: "You can ask for more time, not refuse.", NotTheFriend: "This wallet isn't the friend on that lock.", UntrustedHandle: "The token gave an unexpected answer. Nothing moved." };
 const findData = (e: any): Hex | undefined => { for (let x = e, i = 0; x && i < 8; x = x.cause, i++) { const d = typeof x.data === "string" ? x.data : x.data?.data; if (typeof d === "string" && /^0x[0-9a-f]{8}/i.test(d)) return d as Hex; } };
 export function explain(e: any): string {
-  if (e instanceof RuleError) return e.message;
+  if (e instanceof RuleError) return e.message; if (e?.signin) return DOORWORDS;
   const text = [e?.message, e?.shortMessage, e?.details, e?.cause?.message, e?.cause?.cause?.message].join(" ");
   for (let x = e, i = 0; x && i < 8; x = x.cause, i++) if (x.code === 4001) return "You said no in your wallet. Nothing happened.";
   if (/user rejected|user denied|rejected the request/i.test(text)) return "You said no in your wallet. Nothing happened.";
@@ -41,8 +40,7 @@ export class Live {
   private constructor(readonly me: Address, private eth: Eth) {}
   get now() { return Date.now() + this.shift; }
 
-  static async connect(): Promise<Live> {
-    const eth = provider(); if (!eth) throw new RuleError("No wallet found. Install MetaMask, then open this page again.");
+  static async connect(eth: Eth): Promise<Live> {
     const [a] = await eth.request({ method: "eth_requestAccounts" }) as Address[]; if (!a) throw new RuleError("Your wallet didn't share an account.");
     const l = new Live(low(a) as Address, eth); await l.network();
     l.wal = createWalletClient({ account: l.me, chain: bscTestnet, transport: custom(eth as any) });

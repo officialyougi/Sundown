@@ -1,7 +1,9 @@
 import { h, render, Fragment, type ComponentChildren as Kids } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Practice, DAY, parseMoney, ADDRESS, RuleError, type Change, type Entry, type Setup } from "./engine";
-import { Sky } from "./sky"; import { Landing } from "./landing"; import type { Live } from "./live";
+import { Sky } from "./sky"; import { Landing } from "./landing"; import type { Live } from "./live"; import { byEmail, enter, leave, returning, type Look } from "./signin/door";
+declare const __RPC__: string;
+const DOOR: Look = { chain: 97, rpc: __RPC__, color: "#d8341b", dark: false, email: true, title: "Let's get you in", line: "Pick one. It takes about a minute." };
 
 const NAME = "Sundown";
 const usd = (c: number) => "$" + (c / 100).toLocaleString("en-US", { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 });
@@ -41,14 +43,14 @@ function App() {
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(""), 4200); return () => clearTimeout(t); }, [toast]);
   useEffect(() => { document.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true }); scrollTo(0, 0); }, [screen, eyes]);
   const go = (s: Screen) => { setScreen(s); setEyes("you"); };
-  const [step, setStep] = useState("");
+  const [step, setStep] = useState(""), entering = useRef(false);
   /** Run a rule change. Refused actions explain themselves in plain words. Live ones wait for the wallet and the chain. */
   const act: Ctx["act"] = async (f, done) => {
     if (step) return false;
     try { const r = f(); if (r instanceof Promise) { setStep("One moment"); await r; } setStep(""); if (done) setToast(done); redraw(); return true; }
     catch (e) { setStep(""); const l = live(); if (l) { const m = (await import("./live")).explain(e); if (!(e instanceof RuleError)) console.warn("Sundown:", (e as any)?.shortMessage ?? (e as any)?.message ?? e); setToast(m); redraw(); return false; } if (!(e instanceof RuleError)) { setToast("Something went wrong. Nothing moved."); return false; } setToast(e.message); redraw(); return false; } };
-  const connect = async (then?: () => void) => { if (step) return; setStep("Waiting for your wallet"); try { const m = await import("./live"); try { const l = await m.Live.connect(); l.step = setStep; l.refresh = redraw; eng = l; if (then) { then(); return; } await l.open(); setScreen(l.hasPlan ? "home" : l.wallet ? "setup" : "money"); setEyes("you"); provider()?.on?.("accountsChanged", () => location.reload()); } catch (e) { setToast(m.explain(e)); } } catch { setToast("The app didn't finish loading. Check your connection and try again."); } finally { setStep(""); redraw(); } };
-  useEffect(() => { const t = setInterval(() => live() && redraw(), 5000); return () => clearInterval(t); }, []);
+  const connect = async (then?: () => void) => { if (step || entering.current) return; entering.current = true; let eth; try { eth = await enter(DOOR); } catch (e: any) { entering.current = false; if (!e?.closed) setToast((await import("./live")).explain(e)); return; } entering.current = false; setStep(byEmail() ? "Opening Sundown" : "Waiting for your wallet"); try { const m = await import("./live"); try { const l = await m.Live.connect(eth); l.step = setStep; l.refresh = redraw; eng = l; if (then) { then(); return; } await l.open(); setScreen(l.hasPlan ? "home" : l.wallet ? "setup" : "money"); setEyes("you"); eth.on?.("accountsChanged", () => location.reload()); } catch (e) { setToast(m.explain(e)); } } catch { setToast("The app didn't finish loading. Check your connection and try again."); } finally { setStep(""); redraw(); } };
+  useEffect(() => { const t = setInterval(() => live() && redraw(), 5000); if (returning && !FRIEND_LINK.test(location.hash)) connect(); return () => clearInterval(t); }, []);
   const x: Ctx = { go, act, setLast, last, connect };
   const link = FRIEND_LINK.exec(location.hash);
   if (link) return <><FriendLive {...x} owner={link[1]} fresh={link[2]} />{step && <Working step={step} />}<div role="status" aria-live="polite">{toast && <div class="toast" key={toast}>{toast}</div>}</div></>;
@@ -65,13 +67,12 @@ function App() {
         {!live() && <><button class="btn line" onClick={() => act(() => { (eng as Practice).now += DAY; })}>Skip a day</button>
         <button class="btn line" onClick={() => act(() => { const d = new Date(eng.now); d.setHours(2, 0, 0, 0); if (d.getTime() <= eng.now) d.setDate(d.getDate() + 1); (eng as Practice).now = d.getTime(); })}>Skip to 2am</button></>}
       </>}
-      <button class="btn line" onClick={() => { eng = new Practice(Date.now()); go("start"); redraw(); }}>{live() ? "Leave" : "Start over"}</button></div>
+      <button class="btn line" onClick={() => { if (live()) leave(DOOR); eng = new Practice(Date.now()); go("start"); redraw(); }}>{live() ? byEmail() ? "Sign out" : "Leave" : "Start over"}</button></div>
     </aside>}
     {step && <Working step={step} />}
     <div role="status" aria-live="polite">{toast && <div class="toast" key={toast}>{toast}</div>}</div>
   </>;
 }
-const provider = () => (window as any).ethereum as { on?(e: string, f: () => void): void } | undefined;
 interface Ctx { connect: (then?: () => void) => void; go: (s: Screen) => void; act: (f: () => unknown, done?: string) => Promise<boolean>; setLast: (e: Entry) => void; last: Entry | null }
 
 function Frame(p: { level: number; night?: boolean; live?: boolean; short?: boolean; label: string; said: Kids; children: Kids }) {

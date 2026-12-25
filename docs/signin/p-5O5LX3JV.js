@@ -1,0 +1,1 @@
+import{a as o}from"./p-TKVVCO6Y.js";import{b as h}from"./p-TX5ZWTYE.js";import{e as s}from"./p-KU6CPBL7.js";var e=s(h(),1);var r=({icon:t,name:i})=>typeof t=="string"?(0,e.jsx)("img",{alt:`${i||"wallet"} logo`,src:t,style:{height:24,width:24,borderRadius:4}}):t===void 0?(0,e.jsx)(o,{style:{height:24,width:24}}):t?(0,e.jsx)(t,{style:{height:24,width:24}}):null;export{r as a};
