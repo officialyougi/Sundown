@@ -18,7 +18,7 @@ Public: addresses, times, the length of the waits, and money wrapped from an ope
 
 ## Live now
 
-- **App:** [sundownvercelapp.vercel.app](https://sundownvercelapp.vercel.app). Connect a wallet and it gives you testnet dollars to lock. "Look around first" shows an example lock without a wallet.
+- **App:** [thesundown.vercel.app](https://thesundown.vercel.app). Connect a wallet and it gives you testnet dollars to lock. "Look around first" shows an example lock without a wallet.
 - **Contract:** [`0x986de86a32fac8d8b2b96a908f6935d986bfaf07`](https://testnet.bscscan.com/address/0x986de86a32fac8d8b2b96a908f6935d986bfaf07) on BNB Testnet. The code on chain matches this source. No owner, no upgrades, no fee.
 - **Tests:** 27, including attacks on the limit, the waits and the friend, and an invariant test that no money appears or disappears.
 
