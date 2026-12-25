@@ -1,7 +1,7 @@
 import { h, render, Fragment, type ComponentChildren as Kids } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Practice, DAY, parseMoney, ADDRESS, RuleError, type Change, type Entry, type Setup } from "./engine";
-import { Sky } from "./sky"; import type { Live } from "./live";
+import { Sky } from "./sky"; import { Landing } from "./landing"; import type { Live } from "./live";
 
 const NAME = "Sundown";
 const usd = (c: number) => "$" + (c / 100).toLocaleString("en-US", { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 });
@@ -58,8 +58,8 @@ function App() {
     : screen === "pay" ? <Pay {...x} /> : screen === "sent" ? <Sent {...x} /> : screen === "no" ? <No {...x} /> : screen === "people" ? <People {...x} /> : screen === "rules" ? <Rules {...x} /> : <Home {...x} />;
   return <>
     {body}
-    {(open || screen === "setup" || screen === "money") && <aside class="practice" aria-label={live() ? "Your wallet" : "Practice controls"}>
-      <span class="word soft">{live() ? <>Test dollars on BNB's test network, wallet <span class="num">{cut(live()!.me)}</span></> : <>Practice money, not on a blockchain{open && `. ${shortDay(eng.now)}, ${clock(eng.now)}`}</>}</span>
+    {(open || screen === "setup" || screen === "money") && <aside class="practice" aria-label={live() ? "Your wallet" : "Example controls"}>
+      <span class="word soft">{live() ? <>BNB Testnet, wallet <span class="num">{cut(live()!.me)}</span></> : <>Example lock, no wallet connected{open && `. ${shortDay(eng.now)}, ${clock(eng.now)}`}</>}</span>
       <div class="tools">{open && <>
         <Picks name="eyes" label="See it as" value={eyes} set={(v) => setEyes(v as Eyes)} options={live() ? [["you", "You"], ["anyone", "Anyone"]] : [["you", "You"], ["friend", eng.plan!.friend || "A friend"], ["anyone", "Anyone"]]} hideLabel />
         {!live() && <><button class="btn line" onClick={() => act(() => { (eng as Practice).now += DAY; })}>Skip a day</button>
@@ -102,25 +102,13 @@ function Field(p: { id: string; label: string; value: string; set: (v: string) =
 const Working = ({ step }: { step: string }) => <div class="working" role="alertdialog" aria-modal="true" aria-label="Working"><div><i class="sun" aria-hidden="true" /><p role="status">{step}</p><p class="small soft">Keep this page open.</p></div></div>;
 function TestMoney({ act, go }: Ctx) {
   const l = live()!, dry = l.gas < 30n * 10n ** 13n;
-  return <Frame level={0.6} short label="The sun is halfway up" said={<Big n={usd(l.wallet)} under="in your wallet" />}><div class="stack wide"><H>First, some test money</H>
-    <p class="soft">Sundown runs on BNB's test network for now. You'll get {usd(100000)} in test dollars. They're free and worth nothing, but everything else is real: the contract, the limits, the waits and the sealing.</p>
-    {dry ? <><p>You need a little test BNB for network fees. It's free too. Copy your address, visit a faucet, then come back.</p><p class="t num" style="overflow-wrap:anywhere">{l.me}</p><div class="row"><a class="btn" href="https://faucet.zalalena.com/bsc" target="_blank" rel="noreferrer">Open the faucet</a><button class="btn line" onClick={() => act(() => l.read())}>I have it now</button></div></>
-      : <><p class="soft">Your wallet will ask you to approve three steps.</p><div class="row"><button class="btn" onClick={async () => { if (await act(() => l.testMoney(), "Your test dollars are here")) go("setup"); }}>Get {usd(100000)}</button></div></>}</div></Frame>;
+  return <Frame level={0.6} short label="The sun is halfway up" said={<Big n={usd(l.wallet)} under="in your wallet" />}><div class="stack wide"><H>First, something to put away</H>
+    <p class="soft">Sundown gives you {usd(100000)} in BNB Testnet dollars to put away. The contract, the limits, the waits and the sealing all work exactly as they will when it's your own money.</p>
+    {dry ? <><p>You need a little tBNB for network fees. It's free. Copy your address, visit a faucet, then come back.</p><p class="t num" style="overflow-wrap:anywhere">{l.me}</p><div class="row"><a class="btn" href="https://faucet.zalalena.com/bsc" target="_blank" rel="noreferrer">Open the faucet</a><button class="btn line" onClick={() => act(() => l.read())}>I have it now</button></div></>
+      : <><p class="soft">Your wallet will ask you to approve three steps.</p><div class="row"><button class="btn" onClick={async () => { if (await act(() => l.testMoney(), "Your dollars are here")) go("setup"); }}>Get {usd(100000)}</button></div></>}</div></Frame>;
 }
 
-function Start({ go, act, connect }: Ctx) {
-  const [v, set] = useState(35), left = Math.max(0, 100 - v), no = v > 100;
-  return <Frame level={left / 100} night={no} live label={no ? "The sun has set and the moon is up" : `The sun shows ${left} dollars left`} said={no ? <Big n="No" under="Nothing moves." /> : <Big n={"$" + left} under="left this week" />}>
-    <div class="stack wide"><H>The spending limit you can't talk yourself out of</H>
-      <p class="soft" style="font-size:19px">Put money away and set your rules while you're calm. If you try to break them later, the answer is no, and it comes from you.</p></div>
-    <div><label for="try">Your limit is $100 a week. Try to spend <span class="num">${v}</span></label>
-      <input id="try" type="range" min="0" max="160" step="5" value={v} onInput={(e) => set(+e.currentTarget.value)} aria-valuetext={`$${v}. ${no ? "Refused" : `$${left} left`}`} /></div>
-    <div class="row"><button class="btn" onClick={() => connect()}>Connect wallet</button><button class="btn line" onClick={() => { act(example); go("home"); }}>Look around first</button></div>
-    <div class="facts" style="margin-top:8px"><div><h2>Sealed</h2><ul class="small soft" style="margin-top:6px"><li>How much you put away</li><li>Your weekly limit</li><li>Every amount you pay</li><li>Whether your limit went up or down</li></ul></div>
-      <div><h2>Public</h2><ul class="small soft" style="margin-top:6px"><li>Wallet addresses</li><li>When you try to pay</li><li>How long your waits are</li><li>Money going in from an open token</li></ul></div></div>
-    <p class="small soft">{NAME} only protects money you put inside it. It runs on BNB's test network with free test dollars. <a href={`https://testnet.bscscan.com/address/0x986de86a32fac8d8b2b96a908f6935d986bfaf07`} target="_blank" rel="noreferrer">See the contract</a>. It hasn't been audited.</p>
-  </Frame>;
-}
+const Start = ({ go, act, connect }: Ctx) => <Landing connect={() => connect()} look={() => { act(example); go("home"); }} />;
 
 // ---------------------------------------------------------------- setup
 const MINUTE = String(60 / 86400);
@@ -142,10 +130,10 @@ function SetupFlow({ go, act }: Ctx) {
     if (step < 5) return setStep(step + 1);
     act(() => eng.start({ limit: L!, deposit: D!, payeeWait: +pw, changeWait: +cw, friend, note, payees: people, friendAddr: fa.trim() } as any), "Your lock is on").then((ok) => { if (ok || eng.plan) go("home"); });
   };
-  const waits: [string, string][] = [...(l ? [[MINUTE, "1 minute, to try it"]] as [string, string][] : []), ["1", "1 day"], ["2", "2 days"], ["3", "3 days"], ["7", "7 days"]];
+  const waits: [string, string][] = [...(l ? [[MINUTE, "1 minute"]] as [string, string][] : []), ["1", "1 day"], ["2", "2 days"], ["3", "3 days"], ["7", "7 days"]];
   const screens = [
     <><H>How much can you spend in a week?</H><Money id="limit" label="Weekly limit" value={limit} set={setLimit} error={err} focus /><p class="soft">Think of an ordinary week. You can lower this any time. Raising it will take a wait.</p></>,
-    <><H>How much are you putting away?</H><Money id="dep" label="Money to lock" value={dep} set={setDep} error={err} focus /><p class="soft">You have {usd(eng.wallet)} of {l ? "test dollars" : "practice money"}. You can always get this back by closing the lock.</p></>,
+    <><H>How much are you putting away?</H><Money id="dep" label="Money to lock" value={dep} set={setDep} error={err} focus /><p class="soft">You have {usd(eng.wallet)} of {l ? "testnet dollars" : "example money"}. You can always get this back by closing the lock.</p></>,
     <><H>Who can you already pay?</H><p class="soft">These people can be paid from today. Anyone you add later has to wait first.</p>
       <ul class="list">{people.map((p) => <li key={p.addr}><div class="grow"><div class="t">{p.name}</div><div class="soft small num">{cut(p.addr)}</div></div><button type="button" class="link" aria-label={`Remove ${p.name}`} onClick={() => setPeople(people.filter((q) => q !== p))}>Remove</button></li>)}</ul>
       {people.length < 5 && <AddPerson key={people.length} label="Add to list" add={(name, addr) => { if (people.some((p) => p.addr.toLowerCase() === addr.toLowerCase())) return "That address is already on your list."; setPeople([...people, { name, addr }]); setErr(""); }} />}{err && <p class="err">{err}</p>}</>,
@@ -162,7 +150,7 @@ function SetupFlow({ go, act }: Ctx) {
 function AddPerson({ add, label }: { add: (n: string, a: string) => string | void; label: string }) {
   const [name, setName] = useState(""), [addr, setAddr] = useState(""), [e, setE] = useState<{ n?: string; a?: string }>({});
   const submit = () => { const n = name.trim() ? undefined : "Give them a name you'll recognise.", a = ADDRESS.test(addr.trim()) ? undefined : "That address isn't complete. It starts with 0x and has 42 characters."; if (n || a) return setE({ n, a }); const r = add(name.trim(), addr.trim()); setE(r ? { a: r } : {}); };
-  return <div class="stack wide" onKeyDown={(k) => { if (k.key === "Enter") { k.preventDefault(); submit(); } }}><Field id="pname" label="Name" value={name} set={setName} error={e.n} max={30} hint="Only you see names." /><div><Field id="paddr" label="Wallet address" value={addr} set={setAddr} error={e.a} max={42} />{!live() && <button type="button" class="link small" onClick={() => setAddr(newAddr())}>Use a practice address</button>}</div><div><button type="button" class="btn line small" onClick={submit}>{label}</button></div></div>;
+  return <div class="stack wide" onKeyDown={(k) => { if (k.key === "Enter") { k.preventDefault(); submit(); } }}><Field id="pname" label="Name" value={name} set={setName} error={e.n} max={30} hint="Only you see names." /><div><Field id="paddr" label="Wallet address" value={addr} set={setAddr} error={e.a} max={42} />{!live() && <button type="button" class="link small" onClick={() => setAddr(newAddr())}>Use an example address</button>}</div><div><button type="button" class="btn line small" onClick={submit}>{label}</button></div></div>;
 }
 
 // ---------------------------------------------------------------- home

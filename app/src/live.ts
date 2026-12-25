@@ -28,7 +28,7 @@ export function explain(e: any): string {
   for (let x = e, i = 0; x && i < 8; x = x.cause, i++) if (x.code === 4001) return "You said no in your wallet. Nothing happened.";
   if (/user rejected|user denied|rejected the request/i.test(text)) return "You said no in your wallet. Nothing happened.";
   const d = findData(e); if (d) { try { const n = decodeErrorResult({ abi: LOCK_ABI, data: d }).errorName; if (WORDS[n]) return WORDS[n]; } catch { /* not one of ours */ } }
-  if (/insufficient funds/i.test(text)) return "This wallet needs a little more test BNB for the network fee.";
+  if (/insufficient funds/i.test(text)) return "This wallet needs a little more tBNB for the network fee.";
   if (/relayer|decrypt|encrypt|key/i.test(text)) return "Zama's sealing service didn't answer. Wait a minute and try again.";
   return "That didn't go through. Check your connection and try again.";
 }
@@ -127,8 +127,8 @@ export class Live {
   /** Free test dollars, already sealed. Picks up where it stopped if someone closes the page halfway. */
   async testMoney() {
     const want = BigInt(GRANT) * UNIT, bal = (f: any, args: any): Promise<bigint> => this.pub.readContract({ address: OPEN, abi: T, functionName: f, args } as any) as any;
-    if (await bal("balanceOf", [this.me]) < want) await this.send(OPEN, T, "mint", [this.me, want], "1 of 3. Approve in your wallet: make test dollars");
-    if (await bal("allowance", [this.me, TOKEN]) < want) await this.send(OPEN, T, "approve", [TOKEN, want], "2 of 3. Approve in your wallet: let Zama's test token take them");
+    if (await bal("balanceOf", [this.me]) < want) await this.send(OPEN, T, "mint", [this.me, want], "1 of 3. Approve in your wallet: get your dollars");
+    if (await bal("allowance", [this.me, TOKEN]) < want) await this.send(OPEN, T, "approve", [TOKEN, want], "2 of 3. Approve in your wallet: let the token seal them");
     await this.send(TOKEN, T, "wrap", [this.me, want], "3 of 3. Approve in your wallet: seal them"); await this.after();
   }
   async start(s: Setup & { friendAddr?: string }) {

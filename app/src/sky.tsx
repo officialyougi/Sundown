@@ -45,3 +45,20 @@ export function Sky({ level, night, live, label }: { level: number; night?: bool
     </svg>
   );
 }
+
+/** The full-page sky: the same picture, but it can sit anywhere between day and night. */
+export function DaySky({ at, night, narrow, shape }: { at: number; night: number; narrow?: boolean; shape: number }) {
+  // The picture is always 600 tall and as wide as the screen needs, so nothing is ever cropped off the top.
+  const wide = 600 * shape, left = narrow ? 400 - wide / 2 : 478 - wide * 0.6;
+  const d = palette(Math.max(0, Math.min(1, at))), c: any = {}; for (const k of Object.keys(NIGHT) as (keyof typeof NIGHT)[]) c[k] = blend(d[k], NIGHT[k], night);
+  const H = narrow ? 374 : 455, X = narrow ? 400 : 478, R = narrow ? 50 : 84, sun = narrow ? H + 26 - at * 88 + night * 120 : H + 42 - at * 250 + night * 190, moon = narrow ? 470 - night * 152 : 560 - night * 375, y = night > 0.5 ? moon : sun;
+  return <svg class="dsky" viewBox={`${left} 0 ${wide} 600`} preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs><clipPath id={"up" + H}><rect x="-800" y="-900" width="2400" height={900 + H} /></clipPath></defs>
+    <rect x="-800" y="-900" width="2400" height="1600" fill={c.sky} /><g clip-path={`url(#up${H})`}>
+      {[330, 235, 150].map((r, i) => <circle cx={X} cy={y} r={r * (night > 0.5 ? 0.35 + night * 0.65 : 1 - night * 0.6)} fill={[c.r1, c.r2, c.r3][i]} />)}
+      <g fill="#fbf1ea" opacity={Math.max(0, night * 2 - 1)}>{STARS.map(([x, y2, r]) => <circle cx={left + (x / 800) * wide} cy={y2} r={r} />)}</g>
+      <circle cx={X} cy={sun} r={R} fill={c.sun} /><g transform={`translate(${X} ${moon}) scale(${narrow ? 0.72 : 1})`} opacity={night > 0.05 ? 1 : 0}><circle r="62" fill="#fbf1ea" /><circle cx="-20" cy="-14" r="11" fill="#ecdcdc" /><circle cx="18" cy="20" r="16" fill="#ecdcdc" /><circle cx="26" cy="-26" r="7" fill="#ecdcdc" /></g></g>
+    <rect x="-800" y={H} width="2400" height="400" fill={c.sea} /><path d={narrow ? `M470 ${H} C510 ${H - 4} 530 ${H - 26} 570 ${H - 30} L700 ${H - 20} V${H + 3} H470Z` : `M560 ${H} C640 ${H - 10} 670 ${H - 58} 760 ${H - 66} C850 ${H - 74} 900 ${H - 30} 1400 ${H - 20} V${H + 3} H560Z`} fill={c.land} />
+    <g opacity={night > 0.5 ? 0.55 : 0.35 + at * 0.65}>{[[-68, 14, 136], [-50, 33, 100], [-84, 52, 168], [-36, 73, 72], [-72, 95, 144], [-44, 121, 88]].map(([x, y2, w]) => <rect x={X + x} y={H + y2} width={w} height="7" rx="3.5" fill={night > 0.5 ? "#fbf1ea" : c.sun} />)}</g>
+    {[[60, 40, 120], [180, 90, 90], [-160, 110, 160], [-240, 50, 90], [600, 50, 110], [660, 110, 150], [820, 70, 130]].map(([x, y2, w]) => <rect x={x} y={H + y2} width={w} height="5" rx="2.5" fill={c.seaLine} />)}</svg>;
+}
+const blend = (a: string, b: string, t: number) => { const x = a.startsWith("#") ? hex(a) : a.match(/\d+/g)!.map(Number), y = hex(b); return `rgb(${x.map((v, i) => Math.round(v + (y[i] - v) * t)).join(",")})`; };
