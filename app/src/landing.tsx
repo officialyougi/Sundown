@@ -19,7 +19,7 @@ function Day({ connect, look }: Doors) {
   const i = Math.min(n, Math.round(p)), k = Math.min(n - 1, Math.floor(p)), t = p - k, s = t * t * (3 - 2 * t), at = lerp(DAY[k].at, DAY[k + 1].at, s), night = lerp(DAY[k].night, DAY[k + 1].night, s);
   return <section class="day" ref={box} style={{ height: `${n * 85 + 100}vh` }}><div class={"stick" + (night > 0.45 ? " dark" : "")}>
     <DaySky at={narrow && short && k === 0 ? at * lerp(0.35, 1, s) : at} night={night} narrow={narrow} shape={shape} />
-    <div class={"cap hero" + (i === 0 ? " on" : "")}><h1 tabIndex={-1}>Stop 2am you from spending it all</h1><p>Pick a weekly limit while you're thinking straight. Later, when you're not, Sundown just says no.</p><div class="row"><button class="btn" onClick={connect}>Set my limit</button><button class="btn line" onClick={look}>Play with it first</button></div></div>
+    <div class={"cap hero" + (i === 0 ? " on" : "")}><h1 tabIndex={-1}>Stop 2am you from spending it all</h1><p>Pick a weekly limit while you're thinking straight. Later, when you're not, Sundown just says no.</p><div class="row"><button class="btn" onClick={connect}>Set my limit</button><button class="btn line" onClick={look}>See an example</button></div></div>
     {DAY.slice(1).map((d, x) => <div class={"cap" + (i === x + 1 ? " on" : "")}><span class="time">{d.time}</span><h2>{d.title}</h2><p>{d.text}</p></div>)}
     <Jar i={i} /></div></section>;
 }
@@ -42,7 +42,7 @@ function Argue({ connect }: { connect: () => void }) {
         {bye && <><p class="won">You lost the argument and kept the money.</p><button class="btn" onClick={connect}>Set my limit</button></>}</div></div>
     <div class="chat"><div class="chead"><i /><b>Sundown</b><span>02:00</span></div><div class="clog" ref={log} role="log" aria-label="Your argument with Sundown">{said.map((m) => <p class={m.me ? "me" : "it"}>{m.t}</p>)}{busy && <p class="it dots" aria-hidden="true"><i /><i /><i /></p>}</div><p class="cnote">It won't really text you back. It just says no.</p></div></div></section>;
 }
-const PAY = [["Groceries", "0x3c1f…88a2", "Mon 18:20", "$30"], ["Dinner with Ada", "0x91be…04d7", "Tue 20:05", "$15"], ["Lucky Spin", "0x5e02…c91b", "Wed 02:00", "Refused $200"], ["My own wallet", "0xa7d4…6f10", "Thu 12:41", "$20"]];
+const PAY = [["Groceries", "0x3c1f…88a2", "Mon 18:20", "$30"], ["Dinner with Ada", "0x91be…04d7", "Tue 20:05", "$15"], ["Lucky Spin", "0x5e02…c91b", "Wed 02:00", "Refused $200"], ["My balance", "0xa7d4…6f10", "Thu 12:41", "$20"]];
 function See() {
   const [me, set] = useState(false), Seal = () => <i class="sealed" role="img" aria-label="Sealed" />;
   return <section class="see" id="see"><div class="w split"><div><h2>Nobody has to know</h2><p class="lead">Not how much you have. Not your limit. Not what you tried at 2am. Other people just see black bars.</p>
@@ -57,14 +57,14 @@ const ASK: [string, Kids][] = [
   ["Can't I just use another wallet?", "Yep. Sundown only guards what you put in it. So put in the money you'd be sad to lose."],
   ["Can you see my money, or take it?", <>No and no. There's no boss here, not even us. Nobody can change the rules, and you can <a href={CONTRACT} target="_blank" rel="noreferrer">look at the contract yourself</a>.</>],
   ["How does it say no without seeing the number?", "Clever maths, made by Zama. It can tell that you're over your limit without ever learning the amount."],
-  ["What do I need?", "Just an email. Or bring a wallet like MetaMask if you have one. You start with $1,000 of play money, so you can try your worst for free."],
-  ["Is the money real?", "Not yet. Sundown runs on BNB's test network, so the dollars are play money. The lock, the waiting and the no are the real thing."]];
+  ["What do I need?", "Just an email. Or bring a wallet like MetaMask if you have one."],
+  ["Can I lock real dollars?", "Not yet. Sundown is on BNB Testnet and uses test dollars. Zama, which seals your amounts, isn't on BNB's main network yet."]];
 
 export function Landing(d: Doors) {
-  return <div class="land"><header class="top"><a class="brand" href="#">Sundown</a><button class="btn small" onClick={d.connect}>Open Sundown</button></header>
+  return <div class="land"><header class="top"><a class="brand" href="#">Sundown</a><button class="btn small" onClick={d.connect}>Sign in</button></header>
     <main><Day {...d} /><Argue connect={d.connect} /><See />
       <section class="pal"><div class="w split"><h2>Bring a friend who isn't scared of you</h2><div><p class="lead">You know the one. When you try to change the rules, they can say no too.</p><ul class="friend"><li>They can't see your money.</li><li>They can't touch your money.</li><li>They can't keep you locked in.</li><li><b>They can say "absolutely not".</b></li></ul><p class="fine">No friend like that? Sundown works fine on its own.</p></div></div></section>
       <section class="ask" id="ask"><div class="w split"><h2>Questions</h2><div>{ASK.map(([q, a]) => <details><summary>{q}</summary><p>{a}</p></details>)}</div></div></section>
-      <section class="dawn"><DaySky at={0.62} night={0} shape={innerWidth / Math.max(innerHeight * 0.92, 640)} /><div class="w"><h2>Do it now, while you're sensible</h2><p>One minute today. A much better 2am.</p><div class="row"><button class="btn" onClick={d.connect}>Set my limit</button><button class="btn line" onClick={d.look}>Play with it first</button></div></div></section></main>
+      <section class="dawn"><DaySky at={0.62} night={0} shape={innerWidth / Math.max(innerHeight * 0.92, 640)} /><div class="w"><h2>Do it now, while you're sensible</h2><p>One minute today. A much better 2am.</p><div class="row"><button class="btn" onClick={d.connect}>Set my limit</button><button class="btn line" onClick={d.look}>See an example</button></div></div></section></main>
     <footer class="foot"><span class="brand">Sundown</span><p>Live on BNB Testnet. Sealed with Zama.</p></footer></div>;
 }

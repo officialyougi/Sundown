@@ -11,6 +11,8 @@ const T = parseAbi(["function mint(address,uint256)", "function approve(address,
 const UNIT = 10_000n, ZERO = "0x" + "0".repeat(64), KIND: Record<Change, number> = { limit: 0, waits: 1, friend: 2, close: 3 }, WINDOW = 7;
 const OP = "0x49628fd1471006c1482da88028e9ce4dbb080b815c9b0344d39e5a8e6ec1419f"; // UserOperationEvent
 const MINE = -1, ADDED = parseAbiItem("event PayeeAdded(address indexed owner, address indexed payee, uint64 readyAt)");
+/** What an email user reads while they wait. Wallet users get the exact step, because they have to approve it. */
+const PLAIN: [RegExp, string][] = [[/turn on your rules/, "Turning on your rules"], [/take your deposit|put the money in/, "Locking your money"], [/get your dollars|seal them/, "Getting your balance ready"], [/ask to pay/, "Asking your lock"], [/add someone new/, "Adding them"], [/remove them/, "Removing them"], [/^Sealing/, "Hiding the amount from everyone else"], [/^Checking/, "Checking your rules"], [/^Waiting for BNB/, "Almost there"], [/^Getting your money/, "Getting your balance ready"], [/^Opening/, "Updating your numbers"], [/Approve in your wallet/, "Saving your change"]];
 const GRANT = 100_000; // cents of test money handed out at a time
 type Eth = { request(a: { method: string; params?: unknown[] }): Promise<any>; on?(e: string, f: () => void): void; pay?(to: string, data: string, gas: string): Promise<string>; who?: string };
 const secs = (d: number) => Math.round(d * 86400), low = (a: string) => a.toLowerCase(), low0 = (a: string) => low(a) === zeroAddress;
@@ -19,7 +21,7 @@ type Notes = { names: Record<string, string>; people: string[]; note: string; fr
 const blank = (): Notes => ({ names: {}, people: [], note: "", friend: "", setAt: 0, plan: 0, history: [] });
 
 const WORDS: Record<string, string> = {
-  PlanAlreadyActive: "Your lock is already running.", NoActivePlan: "There is no lock on this wallet.", WaitOutOfRange: "Waits can be 1 minute to 30 days.", InvalidAddress: "That address can't be used here.", TooManyPayees: "Start with up to five people.",
+  PlanAlreadyActive: "Your lock is already running.", NoActivePlan: "There is no lock on this wallet.", WaitOutOfRange: "Waits can be 6 hours to 30 days.", InvalidAddress: "That address can't be used here.", TooManyPayees: "Start with up to five people.",
   PayeeAlreadyAdded: "That address is already on your list.", PayeeNotFound: "Add this person first.", PayeeNotReady: "This person is still waiting.", PayeeAlreadyReady: "Too late to refuse. The wait is over.", NothingPending: "Nothing is waiting.", StillWaiting: "The wait is not over yet.",
   ChangeExpired: "This approval expired. Ask again.", AlreadyExtended: "You already asked for more time.", TooLate: "Too late. The wait is over.", CloseCannotBeRefused: "You can ask for more time, not refuse.", NotTheFriend: "This wallet isn't the friend on that lock.", UntrustedHandle: "The token gave an unexpected answer. Nothing moved." };
 const findData = (e: any): Hex | undefined => { for (let x = e, i = 0; x && i < 8; x = x.cause, i++) { const d = typeof x.data === "string" ? x.data : x.data?.data; if (typeof d === "string" && /^0x[0-9a-f]{8}/i.test(d)) return d as Hex; } };
@@ -40,7 +42,7 @@ export class Live {
   plan: Plan | null = null; wallet = 0; gas = 0n; free = false; who = ""; opened = false; refresh: () => void = () => {}; say: (s: string) => void = () => {};
   /** Email wallets never show a second window, so don't tell people to look for one. */
   private quiet = false; private funding: Promise<void> | null = null;
-  private step(s: string) { if (!this.quiet) this.say(this.free ? s.replace(/Approve in your wallet: (.)/, (_, c) => c.toUpperCase()) : s); }
+  private step(s: string) { if (!this.quiet) this.say(this.free ? PLAIN.find(([k]) => k.test(s))?.[1] ?? s : s); }
   private pub = createPublicClient({ chain: bscTestnet, transport: http(__RPC__) }); private sdk!: ZamaSDK; private wal!: ReturnType<typeof createWalletClient>;
   private notes = blank(); private spentBy: { day: number; cents: number }[] = []; private asked = new Map<string, number>(); private seen = new Map<string, bigint>(); private shift = 0; private planLive = false;
   private constructor(readonly me: Address, private eth: Eth) { this.free = !!eth.pay; this.who = eth.who ?? ""; }
@@ -61,7 +63,7 @@ export class Live {
   }
   private load() { try { const n = JSON.parse(localStorage.getItem("sundown:" + this.me) ?? "null"); if (n && Array.isArray(n.people) && Array.isArray(n.history) && typeof n.names === "object") this.notes = { ...blank(), ...n }; } catch { /* start fresh */ } }
   private keep() { try { localStorage.setItem("sundown:" + this.me, JSON.stringify(this.notes)); } catch { /* private window: names last until the tab closes */ } }
-  nameOf(a: string) { const k = low(a); return this.notes.names[k] ?? (k === this.me ? "My own wallet" : a.slice(0, 6) + "…" + a.slice(-4)); }
+  nameOf(a: string) { const k = low(a); return k === this.me ? "My balance" : (this.notes.names[k] ?? a.slice(0, 6) + "…" + a.slice(-4)); }
 
   // ---- reading
   private view(fn: string, args: unknown[]): Promise<any> { return this.pub.readContract({ address: LOCK, abi: LOCK_ABI, functionName: fn, args } as any); }
