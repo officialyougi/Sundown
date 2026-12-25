@@ -36,7 +36,9 @@ export function explain(e: any): string {
 
 export class Live {
   readonly live = true as const;
-  plan: Plan | null = null; wallet = 0; gas = 0n; free = false; opened = false; refresh: () => void = () => {}; step: (s: string) => void = () => {};
+  plan: Plan | null = null; wallet = 0; gas = 0n; free = false; opened = false; refresh: () => void = () => {}; say: (s: string) => void = () => {};
+  /** Email wallets never show a second window, so don't tell people to look for one. */
+  private step(s: string) { this.say(this.free ? s.replace(/Approve in your wallet: (.)/, (_, c) => c.toUpperCase()) : s); }
   private pub = createPublicClient({ chain: bscTestnet, transport: http(__RPC__) }); private sdk!: ZamaSDK; private wal!: ReturnType<typeof createWalletClient>;
   private notes = blank(); private spentBy: { day: number; cents: number }[] = []; private asked = new Map<string, number>(); private seen = new Map<string, bigint>(); private shift = 0; private planLive = false;
   private constructor(readonly me: Address, private eth: Eth) { this.free = !!eth.pay; }
@@ -81,7 +83,7 @@ export class Live {
   /** Asks the wallet for one signature, then Zama's network opens the owner's own numbers, for this tab only. */
   async open() {
     const want = this.sealed();
-    if (want.length) { this.step(this.opened ? "Opening your sealed numbers" : "Sign in your wallet to open your own numbers. It's free and moves nothing.");
+    if (want.length) { this.step(this.opened || this.free ? "Opening your sealed numbers" : "Sign in your wallet to open your own numbers. It's free and moves nothing.");
       if (!this.opened && !__FAKE__) await this.sdk.permits.grantPermit([LOCK, TOKEN]);
       this.step("Opening your sealed numbers");
       let r: Record<string, unknown> = {};

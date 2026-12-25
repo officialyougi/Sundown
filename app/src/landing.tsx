@@ -57,7 +57,7 @@ const ASK: [string, Kids][] = [
   ["Can't I just use another wallet?", "Yep. Sundown only guards what you put in it. So put in the money you'd be sad to lose."],
   ["Can you see my money, or take it?", <>No and no. There's no boss here, not even us. Nobody can change the rules, and you can <a href={CONTRACT} target="_blank" rel="noreferrer">look at the contract yourself</a>.</>],
   ["How does it say no without seeing the number?", "Clever maths, made by Zama. It can tell that you're over your limit without ever learning the amount."],
-  ["What do I need?", "A wallet like MetaMask. Sundown runs on BNB Testnet and hands you $1,000 in test dollars, so you can try your worst for free."]];
+  ["What do I need?", "Just an email. Or bring a wallet like MetaMask if you have one. Sundown runs on BNB Testnet and hands you $1,000 in test dollars, so you can try your worst for free."]];
 
 export function Landing(d: Doors) {
   return <div class="land"><header class="top"><a class="brand" href="#">Sundown</a><button class="btn small" onClick={d.connect}>Open Sundown</button></header>
