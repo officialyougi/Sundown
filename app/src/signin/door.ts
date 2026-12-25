@@ -17,7 +17,7 @@ function ask(l: Look): Promise<"email" | "wallet" | "phone"> {
     const d = document.createElement("dialog"), add = (tag: string, cls: string, text: string, go?: "email" | "wallet" | "phone" | "x") => { const n = document.createElement(tag); n.className = cls; n.textContent = text; if (go) { (n as HTMLButtonElement).type = "button"; n.onclick = () => { if (go === "x") { d.close(); return bad(closed()); } if (go === "wallet") d.close(); ok(go); }; } d.append(n); return n; };
     d.className = "door"; add("button", "doorx", "×", "x").setAttribute("aria-label", "Close"); const h = add("h2", "", l.title); h.id = "door-t"; d.setAttribute("aria-labelledby", "door-t"); add("p", "", l.line);
     add("button", "btn doorgo", "Continue with email or Google", "email"); add("button", "btn doorwallet", "I have a crypto wallet", own() ? "wallet" : "phone"); if (own()) add("button", "doorphone", "It's on my phone", "phone");
-    add("p", "doorfine", "No password needed. With email, a company called Privy looks after your login and makes you a wallet. Only you can approve payments from it.");
+    add("p", "doorfine", "New to crypto? Use your email. No password, no app, nothing to set up.");
     d.oncancel = () => bad(closed()); d.onclose = () => d.remove(); d.onclick = (e) => { if (e.target === d && !d.classList.contains("busy")) { d.close(); bad(closed()); } }; document.body.append(d); d.showModal();
   });
 }
