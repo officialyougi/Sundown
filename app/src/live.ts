@@ -9,8 +9,9 @@ declare const __RPC__: string, __FAKE__: boolean;
 export const LOCK = "0x986dE86a32faC8D8B2B96a908f6935D986BfaF07".toLowerCase() as Address, TOKEN = "0xbD875FBC6048461f703691793049Da082CeF9e78" as Address, OPEN = "0xf468c93b4f9c5fc72698d0674b7c5c61ced124dc" as Address;
 const T = parseAbi(["function mint(address,uint256)", "function approve(address,uint256) returns (bool)", "function allowance(address,address) view returns (uint256)", "function balanceOf(address) view returns (uint256)", "function wrap(address,uint256) returns (bytes32)", "function setOperator(address,uint48)", "function isOperator(address,address) view returns (bool)", "function confidentialBalanceOf(address) view returns (bytes32)"]);
 const UNIT = 10_000n, ZERO = "0x" + "0".repeat(64), KIND: Record<Change, number> = { limit: 0, waits: 1, friend: 2, close: 3 }, WINDOW = 7;
+const OP = "0x49628fd1471006c1482da88028e9ce4dbb080b815c9b0344d39e5a8e6ec1419f"; // UserOperationEvent
 const GRANT = 100_000; // cents of test money handed out at a time
-type Eth = { request(a: { method: string; params?: unknown[] }): Promise<any>; on?(e: string, f: () => void): void };
+type Eth = { request(a: { method: string; params?: unknown[] }): Promise<any>; on?(e: string, f: () => void): void; pay?(to: string, data: string, gas: string): Promise<string> };
 const secs = (d: number) => Math.round(d * 86400), low = (a: string) => a.toLowerCase(), low0 = (a: string) => low(a) === zeroAddress;
 /** Names, the note and the list of people stay on this device. Amounts are never stored. */
 type Notes = { names: Record<string, string>; people: string[]; note: string; friend: string; setAt: number; plan: number; history: { at: number; to: string; sealed: Hex }[] };
@@ -34,10 +35,10 @@ export function explain(e: any): string {
 
 export class Live {
   readonly live = true as const;
-  plan: Plan | null = null; wallet = 0; gas = 0n; opened = false; refresh: () => void = () => {}; step: (s: string) => void = () => {};
+  plan: Plan | null = null; wallet = 0; gas = 0n; free = false; opened = false; refresh: () => void = () => {}; step: (s: string) => void = () => {};
   private pub = createPublicClient({ chain: bscTestnet, transport: http(__RPC__) }); private sdk!: ZamaSDK; private wal!: ReturnType<typeof createWalletClient>;
   private notes = blank(); private spentBy: { day: number; cents: number }[] = []; private asked = new Map<string, number>(); private seen = new Map<string, bigint>(); private shift = 0; private planLive = false;
-  private constructor(readonly me: Address, private eth: Eth) {}
+  private constructor(readonly me: Address, private eth: Eth) { this.free = !!eth.pay; }
   get now() { return Date.now() + this.shift; }
 
   static async connect(eth: Eth): Promise<Live> {
@@ -111,10 +112,20 @@ export class Live {
   // ---- writing
   private async send(to: Address, abi: any, functionName: string, args: unknown[], why: string) {
     await this.network(); const [a] = await this.eth.request({ method: "eth_accounts" }) as string[]; if (!a || low(a) !== this.me) throw new RuleError("Your wallet switched accounts. Reload the page.");
-    this.step("Checking the rules"); const data = encodeFunctionData({ abi, functionName, args } as any), gas = await this.pub.estimateGas({ account: this.me, to, data }), price = await this.pub.getGasPrice(), gasPrice = price * 11n / 10n, limit = gas * 12n / 10n;
+    this.step("Checking the rules"); const data = encodeFunctionData({ abi, functionName, args } as any), gas = await this.pub.estimateGas({ account: this.me, to, data });
+    if (this.free) return this.sent(await this.onUs(to, data, gas * 13n / 10n, why)); const price = await this.pub.getGasPrice(), gasPrice = price * 11n / 10n, limit = gas * 12n / 10n;
     if (await this.pub.getBalance({ address: this.me }) < limit * gasPrice) throw new Error("insufficient funds");
-    this.step(why); const hash = await this.wal.sendTransaction({ account: this.me, chain: bscTestnet, to, data, gas: limit, gasPrice, type: "legacy" } as any);
-    this.step("Waiting for BNB Chain"); const r = await this.pub.waitForTransactionReceipt({ hash, timeout: 120_000 }); if (r.status !== "success") throw new RuleError("BNB Chain refused this. Nothing moved.");
+    this.step(why); const hash = await this.wal.sendTransaction({ account: this.me, chain: bscTestnet, to, data, gas: limit, gasPrice, type: "legacy" } as any); return this.sent(hash);
+  }
+  /** We pay the network fee. If that fails we never send it again by ourselves, because the first one might still arrive. */
+  private async onUs(to: Address, data: Hex, gas: bigint, why: string): Promise<Hex> {
+    this.step(why); let h = ""; try { h = await this.eth.pay!(to, data, "0x" + gas.toString(16)); } catch (e: any) { if (e?.code === 4001) throw e; console.warn("Sundown:", e?.message ?? e); }
+    if (/^0x[0-9a-f]{64}$/i.test(h)) return h as Hex; this.free = false; await this.read().catch(() => {}); throw new RuleError("We couldn't cover the fee this time. Check your amounts, then try again.");
+  }
+  private async sent(hash: Hex) {
+    this.step("Waiting for BNB Chain"); const r = await this.pub.waitForTransactionReceipt({ hash, timeout: 120_000 }); // When we pay, the outer transaction can succeed while the step inside it fails. This event says which.
+    const inside = r.logs.find((l) => l.topics[0] === OP && low(l.topics[2] ?? "").endsWith(this.me.slice(2)));
+    if (r.status !== "success" || (inside && BigInt("0x" + inside.data.slice(66, 130)) !== 1n)) throw new RuleError("BNB Chain refused this. Nothing moved.");
   }
   private lock(fn: string, args: unknown[], why: string) { return this.send(LOCK, LOCK_ABI, fn, args, why); }
   private async seal(c: number): Promise<[Hex, Hex]> {

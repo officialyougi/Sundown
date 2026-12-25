@@ -102,10 +102,10 @@ function Field(p: { id: string; label: string; value: string; set: (v: string) =
 // ---------------------------------------------------------------- start
 const Working = ({ step }: { step: string }) => <div class="working" role="alertdialog" aria-modal="true" aria-label="Working"><div><i class="sun" aria-hidden="true" /><p role="status">{step}</p><p class="small soft">Keep this page open.</p></div></div>;
 function TestMoney({ act, go }: Ctx) {
-  const l = live()!, dry = l.gas < 30n * 10n ** 13n;
+  const l = live()!, dry = !l.free && l.gas < 30n * 10n ** 13n;
   return <Frame level={0.6} short label="The sun is halfway up" said={<Big n={usd(l.wallet)} under="in your wallet" />}><div class="stack wide"><H>First, some money to hide</H>
     <p class="soft">Here's {usd(100000)} in test dollars, on us. They aren't real, but the "no" is. Go on, try to spend them all.</p>
-    {dry ? <><p>You need a drop of tBNB for network fees. It's free. Copy this address, paste it at the faucet, then come back.</p><p class="t num" style="overflow-wrap:anywhere">{l.me}</p><div class="row"><a class="btn" href="https://faucet.zalalena.com/bsc" target="_blank" rel="noreferrer">Open the faucet</a><button class="btn line" onClick={() => act(() => l.read())}>I have it now</button></div></>
+    {dry ? <><p>One small thing. BNB Chain charges a tiny fee, and your wallet is empty. Get some for free: copy this address and paste it on the next page.</p><p class="t num" style="overflow-wrap:anywhere">{l.me}</p><div class="row"><a class="btn" href="https://faucet.zalalena.com/bsc" target="_blank" rel="noreferrer">Open the faucet</a><button class="btn line" onClick={() => act(() => l.read())}>I have it now</button></div><p><button class="btn line" onClick={() => { act(example); go("home"); }}>Look around first</button></p></>
       : <><p class="soft">Your wallet will ask you three times. Say yes each time.</p><div class="row"><button class="btn" onClick={async () => { if (await act(() => l.testMoney(), "You're rich! Sort of")) go("setup"); }}>Get {usd(100000)}</button></div></>}</div></Frame>;
 }
 
