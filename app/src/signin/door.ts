@@ -1,5 +1,5 @@
 // The front door. Email or Google for anyone, or the crypto wallet you already have.
-export type Eth = { request(a: { method: string; params?: unknown[] }): Promise<any>; on?(e: string, f: () => void): void };
+export type Eth = { request(a: { method: string; params?: unknown[] }): Promise<any>; on?(e: string, f: () => void): void; who?: string };
 type Way = { chain: number; rpc: string; color: string; dark: boolean };
 type Kit = { email(w: Way, returning: boolean, open: () => void): Promise<Eth>; phone(w: Way, open: () => void): Promise<Eth>; out(w: Way): Promise<void> };
 export type Look = Way & { title: string; line: string; email: boolean };

@@ -12,7 +12,7 @@ const UNIT = 10_000n, ZERO = "0x" + "0".repeat(64), KIND: Record<Change, number>
 const OP = "0x49628fd1471006c1482da88028e9ce4dbb080b815c9b0344d39e5a8e6ec1419f"; // UserOperationEvent
 const MINE = -1, ADDED = parseAbiItem("event PayeeAdded(address indexed owner, address indexed payee, uint64 readyAt)");
 const GRANT = 100_000; // cents of test money handed out at a time
-type Eth = { request(a: { method: string; params?: unknown[] }): Promise<any>; on?(e: string, f: () => void): void; pay?(to: string, data: string, gas: string): Promise<string> };
+type Eth = { request(a: { method: string; params?: unknown[] }): Promise<any>; on?(e: string, f: () => void): void; pay?(to: string, data: string, gas: string): Promise<string>; who?: string };
 const secs = (d: number) => Math.round(d * 86400), low = (a: string) => a.toLowerCase(), low0 = (a: string) => low(a) === zeroAddress;
 /** Names, the note and the list of people stay on this device. Amounts are never stored. */
 type Notes = { names: Record<string, string>; people: string[]; note: string; friend: string; setAt: number; plan: number; history: { at: number; to: string; sealed: Hex }[] };
@@ -37,12 +37,13 @@ export function explain(e: any): string {
 
 export class Live {
   readonly live = true as const;
-  plan: Plan | null = null; wallet = 0; gas = 0n; free = false; opened = false; refresh: () => void = () => {}; say: (s: string) => void = () => {};
+  plan: Plan | null = null; wallet = 0; gas = 0n; free = false; who = ""; opened = false; refresh: () => void = () => {}; say: (s: string) => void = () => {};
   /** Email wallets never show a second window, so don't tell people to look for one. */
-  private step(s: string) { this.say(this.free ? s.replace(/Approve in your wallet: (.)/, (_, c) => c.toUpperCase()) : s); }
+  private quiet = false; private funding: Promise<void> | null = null;
+  private step(s: string) { if (!this.quiet) this.say(this.free ? s.replace(/Approve in your wallet: (.)/, (_, c) => c.toUpperCase()) : s); }
   private pub = createPublicClient({ chain: bscTestnet, transport: http(__RPC__) }); private sdk!: ZamaSDK; private wal!: ReturnType<typeof createWalletClient>;
   private notes = blank(); private spentBy: { day: number; cents: number }[] = []; private asked = new Map<string, number>(); private seen = new Map<string, bigint>(); private shift = 0; private planLive = false;
-  private constructor(readonly me: Address, private eth: Eth) { this.free = !!eth.pay; }
+  private constructor(readonly me: Address, private eth: Eth) { this.free = !!eth.pay; this.who = eth.who ?? ""; }
   get now() { return Date.now() + this.shift; }
 
   static async connect(eth: Eth): Promise<Live> {
@@ -149,7 +150,13 @@ export class Live {
     if (await bal("allowance", [this.me, TOKEN]) < want) await this.send(OPEN, T, "approve", [TOKEN, want], "2 of 3. Approve in your wallet: let the token seal them");
     await this.send(TOKEN, T, "wrap", [this.me, want], "3 of 3. Approve in your wallet: seal them"); await this.after();
   }
+  /** Gets the money ready while the person is still picking their limit, so nobody has to ask for it. */
+  fund(): Promise<void> {
+    if (this.wallet > 0 || this.planLive) return Promise.resolve(); if (this.funding) return this.funding;
+    this.quiet = this.free; return this.funding = this.testMoney().finally(() => { this.quiet = false; this.funding = null; });
+  }
   async start(s: Setup & { friendAddr?: string }) {
+    if (!this.planLive && !this.wallet) { const job = this.fund(); if (this.free) this.quiet = false; this.step("Getting your money ready"); await job; }
     if (s.deposit > this.wallet) throw new RuleError("Your wallet does not have that much.");
     if (!this.planLive) { const [v, proof] = await this.seal(s.limit), people = s.payees.map((x) => low(x.addr)); if (new Set(people).size !== people.length) throw new RuleError("Two people have the same address.");
       const old = this.notes; this.notes = { ...blank(), names: { ...old.names, ...Object.fromEntries(s.payees.map((x) => [low(x.addr), x.name])) }, people, note: s.note.trim(), friend: s.friend.trim(), setAt: this.now, plan: MINE }; this.keep(); // saved first, so closing the page halfway loses nothing

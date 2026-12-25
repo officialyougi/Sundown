@@ -3,16 +3,16 @@
 import { createElement as e, useEffect } from "react"; import { createRoot } from "react-dom/client";
 import { PrivyProvider, useConnectWallet, useCreateWallet, useLogin, usePrivy, useSendTransaction, useSignTypedData, useWallets } from "@privy-io/react-auth";
 export type Way = { chain: number; rpc: string; color: string; dark: boolean };
-export type Eth = { request(a: { method: string; params?: unknown[] }): Promise<any>; on(): void; removeListener(): void; pay?(to: string, data: string, gas: string): Promise<string> };
+export type Eth = { request(a: { method: string; params?: unknown[] }): Promise<any>; on(): void; removeListener(): void; pay?(to: string, data: string, gas: string): Promise<string>; who?: string };
 const APP = "cmy2jur6601h20il00q1vowf0"; // public: it only works on our own sites
 const CHAINS: Record<number, [string, string, string]> = { 56: ["BNB Smart Chain", "BNB", "https://bscscan.com"], 97: ["BNB Smart Chain Testnet", "tBNB", "https://testnet.bscscan.com"] };
 const now: Record<string, any> = {}; let started = false; const ears = new Set<() => void>(), tell = () => ears.forEach((f) => f());
 const no = (m: string, code?: number) => Object.assign(new Error(m), { code });
 
 function Bridge() {
-  const { ready, authenticated, logout } = usePrivy(), { wallets } = useWallets(), { createWallet } = useCreateWallet(), { sendTransaction } = useSendTransaction(), { signTypedData } = useSignTypedData();
+  const { ready, authenticated, logout, user } = usePrivy(), { wallets } = useWallets(), { createWallet } = useCreateWallet(), { sendTransaction } = useSendTransaction(), { signTypedData } = useSignTypedData();
   const { login } = useLogin({ onError: (c) => { now.fail?.(c); } }), { connectWallet } = useConnectWallet({ onSuccess: ({ wallet }) => { now.linked?.(wallet); }, onError: (c) => { now.fail?.(c); } });
-  useEffect(() => { Object.assign(now, { ready, authenticated, logout, wallets, createWallet, login, connectWallet, sendTransaction, signTypedData }); tell(); });
+  useEffect(() => { Object.assign(now, { user, ready, authenticated, logout, wallets, createWallet, login, connectWallet, sendTransaction, signTypedData }); tell(); });
   return null;
 }
 function start(w: Way) {
@@ -46,7 +46,7 @@ export async function email(w: Way, returning: boolean, open: () => void): Promi
   if (!now.authenticated) await new Promise<void>((ok, bad) => { const look = () => { if (now.authenticated) { ears.delete(look); now.fail = undefined; ok(); } }; now.fail = (c: string) => { ears.delete(look); now.fail = undefined; bad(gone(c)); }; ears.add(look); open(); now.login({ loginMethods: ["email", "google"] }); });
   const mine = () => now.wallets?.find((x: any) => x.walletClientType === "privy");
   const got = await until(mine, 12000, "none").catch(async () => { try { await now.createWallet(); } catch { /* it may already be on its way */ } return until(mine, 15000, "signin: no wallet"); });
-  return wrap(got, w);
+  return Object.assign(await wrap(got, w), { who: now.user?.email?.address ?? now.user?.google?.email });
 }
 export async function phone(w: Way, open: () => void): Promise<Eth> {
   await ready(w);

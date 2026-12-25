@@ -17,7 +17,7 @@ const cut = (a: string) => a.slice(0, 6) + "…" + a.slice(-4);
 const newAddr = () => "0x" + [...crypto.getRandomValues(new Uint8Array(20))].map((b) => b.toString(16).padStart(2, "0")).join("");
 const YOU = newAddr(), FRIEND = newAddr();
 
-type Screen = "money" | "start" | "setup" | "home" | "pay" | "sent" | "no" | "people" | "rules";
+type Screen = "money" | "start" | "setup" | "home" | "pay" | "sent" | "no" | "people" | "rules" | "account";
 type Eyes = "you" | "friend" | "anyone";
 let eng: Practice | Live = new Practice(Date.now());
 const live = () => ("live" in eng ? eng : null);
@@ -49,25 +49,26 @@ function App() {
     if (step) return false;
     try { const r = f(); if (r instanceof Promise) { setStep((s) => s || "One moment"); await r; } setStep(""); if (done) setToast(done); redraw(); return true; }
     catch (e) { setStep(""); const l = live(); if (l) { const m = (await import("./live")).explain(e); if (!(e instanceof RuleError)) console.warn("Sundown:", (e as any)?.shortMessage ?? (e as any)?.message ?? e); setToast(m); redraw(); return false; } if (!(e instanceof RuleError)) { setToast("Something went wrong. Nothing moved."); return false; } setToast(e.message); redraw(); return false; } };
-  const connect = async (then?: () => void) => { if (step || entering.current) return; entering.current = true; let eth; try { eth = await enter(DOOR); } catch (e: any) { entering.current = false; if (!e?.closed) setToast((await import("./live")).explain(e)); return; } entering.current = false; setStep(byEmail() ? "Opening Sundown" : "Waiting for your wallet"); try { const m = await import("./live"); try { const l = await m.Live.connect(eth); l.say = setStep; l.refresh = redraw; eng = l; if (then) { then(); return; } await l.open(); setScreen(l.hasPlan ? "home" : l.wallet ? "setup" : "money"); setEyes("you"); eth.on?.("accountsChanged", () => location.reload()); } catch (e) { setToast(m.explain(e)); } } catch { setToast("The app didn't finish loading. Check your connection and try again."); } finally { setStep(""); redraw(); } };
+  const connect = async (then?: () => void) => { if (step || entering.current) return; entering.current = true; let eth; try { eth = await enter(DOOR); } catch (e: any) { entering.current = false; if (!e?.closed) setToast((await import("./live")).explain(e)); return; } entering.current = false; setStep(byEmail() ? "Opening Sundown" : "Waiting for your wallet"); try { const m = await import("./live"); try { const l = await m.Live.connect(eth); l.say = setStep; l.refresh = redraw; eng = l; if (then) { then(); return; } await l.open(); const poor = !l.free && !l.wallet && l.gas < 30n * 10n ** 13n; setScreen(l.hasPlan ? "home" : poor ? "money" : "setup"); if (!l.hasPlan && l.free) l.fund().catch(() => { /* asked again when they lock */ }); setEyes("you"); eth.on?.("accountsChanged", () => location.reload()); } catch (e) { setToast(m.explain(e)); } } catch { setToast("The app didn't finish loading. Check your connection and try again."); } finally { setStep(""); redraw(); } };
   useEffect(() => { const t = setInterval(() => live() && redraw(), 5000); if (returning && !FRIEND_LINK.test(location.hash)) connect(); return () => clearInterval(t); }, []);
+  const bye = () => { if (live()) leave(DOOR); eng = new Practice(Date.now()); go("start"); redraw(); };
   const x: Ctx = { go, act, setLast, last, connect };
   const link = FRIEND_LINK.exec(location.hash);
   if (link) return <><FriendLive {...x} owner={link[1]} fresh={link[2]} />{step && <Working step={step} />}<div role="status" aria-live="polite">{toast && <div class="toast" key={toast}>{toast}</div>}</div></>;
   const open = !!eng.plan;
-  const body = !open ? (screen === "setup" ? <SetupFlow {...x} /> : screen === "money" ? <TestMoney {...x} /> : <Start {...x} />)
+  const body = !open ? (screen === "setup" ? <SetupFlow {...x} out={bye} /> : screen === "money" ? <TestMoney {...x} /> : <Start {...x} />)
     : eyes === "friend" ? <FriendEyes {...x} /> : eyes === "anyone" ? <AnyoneEyes />
-    : screen === "pay" ? <Pay {...x} /> : screen === "sent" ? <Sent {...x} /> : screen === "no" ? <No {...x} /> : screen === "people" ? <People {...x} /> : screen === "rules" ? <Rules {...x} /> : <Home {...x} />;
+    : screen === "pay" ? <Pay {...x} /> : screen === "sent" ? <Sent {...x} /> : screen === "no" ? <No {...x} /> : screen === "people" ? <People {...x} /> : screen === "rules" ? <Rules {...x} /> : screen === "account" && live() ? <Account {...x} see={() => setEyes("anyone")} out={bye} /> : <Home {...x} />;
   return <>
     {body}
-    {(open || screen === "setup" || screen === "money") && <aside class="practice" aria-label={live() ? "Your wallet" : "Example controls"}>
-      <span class="word soft">{live() ? <>BNB Testnet, wallet <span class="num">{cut(live()!.me)}</span></> : <>Example lock, no wallet connected{open && `. ${shortDay(eng.now)}, ${clock(eng.now)}`}</>}</span>
+    {(live() ? !open && screen === "money" || eyes === "anyone" : open || screen === "setup") && <aside class="practice" aria-label={live() ? "Your wallet" : "Example controls"}>
+      <span class="word soft">{live() ? open ? "You're looking at your account the way a stranger does" : <>Signed in as {live()!.who || <span class="num">{cut(live()!.me)}</span>}</> : <>Example lock, no wallet connected{open && `. ${shortDay(eng.now)}, ${clock(eng.now)}`}</>}</span>
       <div class="tools">{open && <>
-        <Picks name="eyes" label="See it as" value={eyes} set={(v) => setEyes(v as Eyes)} options={live() ? [["you", "You"], ["anyone", "Anyone"]] : [["you", "You"], ["friend", eng.plan!.friend || "A friend"], ["anyone", "Anyone"]]} hideLabel />
+        {live() ? <button class="btn" onClick={() => setEyes("you")}>Back to my view</button> : <Picks name="eyes" label="See it as" value={eyes} set={(v) => setEyes(v as Eyes)} options={[["you", "You"], ["friend", eng.plan!.friend || "A friend"], ["anyone", "Anyone"]]} hideLabel />}
         {!live() && <><button class="btn line" onClick={() => act(() => { (eng as Practice).now += DAY; })}>Skip a day</button>
         <button class="btn line" onClick={() => act(() => { const d = new Date(eng.now); d.setHours(2, 0, 0, 0); if (d.getTime() <= eng.now) d.setDate(d.getDate() + 1); (eng as Practice).now = d.getTime(); })}>Skip to 2am</button></>}
       </>}
-      <button class="btn line" onClick={() => { if (live()) leave(DOOR); eng = new Practice(Date.now()); go("start"); redraw(); }}>{live() ? byEmail() ? "Sign out" : "Leave" : "Start over"}</button></div>
+      {!(live() && open) && <button class="btn line" onClick={bye}>{live() ? byEmail() ? "Sign out" : "Leave" : "Start over"}</button>}</div>
     </aside>}
     {step && <Working step={step} />}
     <div role="status" aria-live="polite">{toast && <div class="toast" key={toast}>{toast}</div>}</div>
@@ -101,51 +102,39 @@ function Field(p: { id: string; label: string; value: string; set: (v: string) =
 
 // ---------------------------------------------------------------- start
 const Working = ({ step }: { step: string }) => <div class="working" role="alertdialog" aria-modal="true" aria-label="Working"><div><i class="sun" aria-hidden="true" /><p role="status">{step}</p><p class="small soft">Keep this page open.</p></div></div>;
+/** Only for people who bring their own empty wallet. Email wallets never see this. */
 function TestMoney({ act, go }: Ctx) {
-  const l = live()!, dry = !l.free && l.gas < 30n * 10n ** 13n;
-  return <Frame level={0.6} short label="The sun is halfway up" said={<Big n={usd(l.wallet)} under="in your wallet" />}><div class="stack wide"><H>First, some money to hide</H>
-    <p class="soft">Here's {usd(100000)} in test dollars, on us. They aren't real, but the "no" is. Go on, try to spend them all.</p>
-    {dry ? <><p>One small thing. BNB Chain charges a tiny fee, and your wallet is empty. Get some for free: copy this address and paste it on the next page.</p><p class="t num" style="overflow-wrap:anywhere">{l.me}</p><div class="row"><a class="btn" href="https://faucet.zalalena.com/bsc" target="_blank" rel="noreferrer">Open the faucet</a><button class="btn line" onClick={() => act(() => l.read())}>I have it now</button></div><p><button class="btn line" onClick={() => { act(example); go("home"); }}>Look around first</button></p></>
-      : <><p class="soft">{l.free ? "One tap. It takes about a minute." : "Your wallet will ask you three times. Say yes each time."}</p><div class="row"><button class="btn" onClick={async () => { if (await act(() => l.testMoney(), "You're rich! Sort of")) go("setup"); }}>Get {usd(100000)}</button></div></>}</div></Frame>;
+  const l = live()!;
+  return <Frame level={0.6} short label="The sun is halfway up" said={<Big n="Almost" under="one thing first" />}><div class="stack wide"><H>Your wallet needs a drop of BNB</H>
+    <p class="soft">BNB Chain charges a tiny fee. On this network it's free: copy your address, paste it on the next page, and come back. Or sign out and use your email. Then we cover it.</p><p class="t num" style="overflow-wrap:anywhere">{l.me}</p><div class="row"><a class="btn" href="https://faucet.zalalena.com/bsc" target="_blank" rel="noreferrer">Get free BNB</a><button class="btn line" onClick={async () => { await act(() => l.read()); if (l.gas >= 30n * 10n ** 13n) go("setup"); }}>I have it now</button></div></div></Frame>;
 }
 
 const Start = ({ go, act, connect }: Ctx) => <Landing connect={() => connect()} look={() => { act(example); go("home"); }} />;
 
 // ---------------------------------------------------------------- setup
 const MINUTE = String(60 / 86400);
-function SetupFlow({ go, act }: Ctx) {
-  const [step, setStep] = useState(0), [err, setErr] = useState("");
-  const l = live(), mine = l?.me ?? YOU, [limit, setLimit] = useState("100"), [dep, setDep] = useState(String(Math.min(500, Math.floor(eng.wallet / 100)))), [fa, setFa] = useState("");
-  const [people, setPeople] = useState<Setup["payees"]>([{ name: "My own wallet", addr: mine, own: true }]);
-  const [pw, setPw] = useState("2"), [cw, setCw] = useState("3"), [friend, setFriend] = useState(""), [note, setNote] = useState("");
-  useEffect(() => { document.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true }); scrollTo(0, 0); }, [step]);
-  const L = parseMoney(limit), D = parseMoney(dep);
-  const next = (e: Event) => {
-    e.preventDefault(); setErr("");
-    if (step === 0 && !L) return setErr("Enter an amount above zero, like 100.");
-    if (step === 1 && !D) return setErr("Enter an amount above zero, like 500.");
-    if (step === 1 && D! > eng.wallet) return setErr(`Your wallet has ${usd(eng.wallet)}.`);
-    if (step === 4 && l && (friend.trim() || fa.trim()) && (!friend.trim() || !ADDRESS.test(fa.trim()))) return setErr("Add both a name and a full wallet address, or leave both empty.");
-    if (step === 4 && l && fa.trim().toLowerCase() === mine) return setErr("Your friend needs their own wallet.");
-    if (step === 2 && !people.length) return setErr("Add at least one person, or there's nobody you can pay.");
-    if (step < 5) return setStep(step + 1);
-    act(() => eng.start({ limit: L!, deposit: D!, payeeWait: +pw, changeWait: +cw, friend, note, payees: people, friendAddr: fa.trim() } as any), "Locked. Good job, morning you").then((ok) => { if (ok || eng.plan) go("home"); });
-  };
-  const waits: [string, string][] = [...(l ? [[MINUTE, "1 minute"]] as [string, string][] : []), ["1", "1 day"], ["2", "2 days"], ["3", "3 days"], ["7", "7 days"]];
-  const screens = [
-    <><H>What's a normal week?</H><Money id="limit" label="Weekly limit" value={limit} set={setLimit} error={err} focus /><p class="soft">How much do you really need? Going lower later is instant. Going higher makes you wait.</p></>,
-    <><H>How much are we hiding?</H><Money id="dep" label="Money to put away" value={dep} set={setDep} error={err} focus /><p class="soft">You've got {usd(eng.wallet)} {l ? "in test dollars" : "of pretend money"}. You can always get it back. Just not tonight.</p></>,
-    <><H>Who's always OK to pay?</H><p class="soft">Rent. Groceries. Mum. These people can be paid right away. Anyone you add later has to wait.</p>
-      <ul class="list">{people.map((p) => <li key={p.addr}><div class="grow"><div class="t">{p.name}</div><div class="soft small num">{cut(p.addr)}</div></div><button type="button" class="link" aria-label={`Remove ${p.name}`} onClick={() => setPeople(people.filter((q) => q !== p))}>Remove</button></li>)}</ul>
-      {people.length < 5 && <AddPerson key={people.length} label="Add to list" add={(name, addr) => { if (people.some((p) => p.addr.toLowerCase() === addr.toLowerCase())) return "That address is already on your list."; setPeople([...people, { name, addr }]); setErr(""); }} />}{err && <p class="err">{err}</p>}</>,
-    <><H>How long until you're you again?</H><Picks name="pw" label="Before I can pay someone new" value={pw} set={setPw} options={waits} /><Picks name="cw" label="Before I can raise my limit or take it all out" value={cw} set={setCw} options={waits} /><p class="soft">Long enough for the feeling to pass. Two or three days works for most bad ideas.</p></>,
-    <><H>Got a friend who'll say no?</H><Field id="friend" label="Their name" value={friend} set={(v) => { setFriend(v); setErr(""); }} max={30} hint="Someone who isn't scared of you. Or leave it empty and go solo." />{l && <Field id="friendaddr" label="Their wallet address" value={fa} set={(v) => { setFa(v); setErr(""); }} max={42} />}{err && <p class="err">{err}</p>}<div class="facts"><div><h2>They can</h2><ul class="small soft" style="margin-top:6px"><li>Block someone new</li><li>Block a higher limit</li><li>Make you wait a bit longer to take it all out</li></ul></div><div><h2>They can't</h2><ul class="small soft" style="margin-top:6px"><li>See how much you have</li><li>Touch your money</li><li>Keep it from you</li></ul></div></div></>,
-    <><H>Leave 2am you a note</H><Field id="note" label="What does 2am you need to hear?" value={note} set={setNote} area max={180} hint="Be honest. Be funny. You'll see it when the answer is no. It stays on this device." /></>,
-  ];
-  return <Frame level={1} short label="The sun is high over a calm sea" said={<Big n={L ? usd(L) : "$0"} under="a week" />}>
-    <div><div class="steps" role="img" aria-label={`Step ${step + 1} of 6`}>{screens.map((_, i) => <i class={i <= step ? "on" : ""} />)}</div><p class="small soft" style="margin-top:10px">{["Your limit", "Your money", "Your people", "Your wait", "Your friend", "Your note"][step]}{step < 5 && `. Next: ${["money", "people", "wait", "friend", "note"][step]}`}</p></div>
-    <form class="stack wide" style="gap:28px" onSubmit={next} noValidate>{screens[step]}
-      <div class="row"><button class="btn">{step === 5 ? "Turn on my lock" : "Continue"}</button><button type="button" class="link" style="padding-inline:12px" onClick={() => { setErr(""); step ? setStep(step - 1) : go("start"); }}>Back</button></div></form>
+function SetupFlow({ go, act, out }: Ctx & { out: () => void }) {
+  const l = live(), mine = l?.me ?? YOU, have = eng.wallet || 100000;
+  const [limit, setLimit] = useState("100"), [dep, setDep] = useState(String(Math.min(500, Math.floor(have / 100)))), [wait, setWait] = useState("3"), [err, setErr] = useState<{ l?: string; d?: string; f?: string; p?: string }>({});
+  const [people, setPeople] = useState<Setup["payees"]>([{ name: "My own wallet", addr: mine, own: true }]), [friend, setFriend] = useState(""), [fa, setFa] = useState(""), [note, setNote] = useState("");
+  const L = parseMoney(limit), D = parseMoney(dep), low = fa.trim().toLowerCase();
+  const lock = (e: Event) => { e.preventDefault();
+    const bad = { l: !L ? "Enter an amount above zero, like 100." : undefined, d: !D ? "Enter an amount above zero, like 500." : D > have ? `You have ${usd(have)}.` : undefined, p: !people.length ? "Keep at least one person, or there's nobody you can pay." : undefined, f: !l ? undefined : (friend.trim() || low) && (!friend.trim() || !ADDRESS.test(low)) ? "Add both a name and a full wallet address, or leave both empty." : low && low === mine ? "Your friend needs their own wallet." : undefined };
+    setErr(bad); if (Object.values(bad).some(Boolean)) return;
+    act(() => eng.start({ limit: L!, deposit: D!, payeeWait: +wait, changeWait: +wait, friend, note, payees: people, friendAddr: fa.trim() } as any), "Locked. Good job, morning you").then((ok) => { if (ok || eng.plan) go("home"); else if (l && !l.free && !l.wallet && l.gas < 30n * 10n ** 13n) go("money"); }); };
+  const waits: [string, string][] = [...(l ? [[MINUTE, "1 minute"]] as [string, string][] : []), ["1", "1 day"], ["3", "3 days"], ["7", "7 days"]];
+  return <Frame level={1} short label="The sun is high over a calm sea" said={<Big n={L ? usd(L) : "$0"} under="a week, and not a cent more" />}>
+    <form class="stack wide" style="gap:30px" onSubmit={lock} noValidate><H>Set your lock</H>
+      <Money id="dep" label="Lock away" value={dep} set={setDep} error={err.d} />
+      <Money id="limit" label="Let me spend, each week" value={limit} set={setLimit} error={err.l} />
+      <Picks name="wait" label="If I change my mind, make me wait" value={wait} set={setWait} options={waits} />
+      <details class="more" open={!!(err.f || err.p) || undefined}><summary>Add people, a friend or a note. Or don't.</summary><div class="extras">
+        <details open={!!err.p || undefined}><summary>People I always pay</summary><div class="stack wide"><p class="soft">Rent. Mum. Add them now and you can pay them right away. Anyone you add later has to wait.</p>
+          <ul class="list">{people.map((p) => <li key={p.addr}><div class="grow"><div class="t">{p.name}</div><div class="soft small num">{cut(p.addr)}</div></div><button type="button" class="link" aria-label={`Remove ${p.name}`} onClick={() => setPeople(people.filter((q) => q !== p))}>Remove</button></li>)}</ul>{err.p && <p class="err">{err.p}</p>}
+          {people.length < 5 && <AddPerson key={people.length} label="Add to list" add={(name, addr) => { if (people.some((p) => p.addr.toLowerCase() === addr.toLowerCase())) return "That address is already on your list."; setPeople([...people, { name, addr }]); }} />}</div></details>
+        <details open={!!err.f || undefined}><summary>A friend who'll say no with me</summary><div class="stack wide"><p class="soft">They can block a higher limit or someone new. They can't see your money, touch it or keep it from you.</p><Field id="friend" label="Their name" value={friend} set={setFriend} max={30} />{l && <Field id="friendaddr" label="Their wallet address" value={fa} set={setFa} max={42} />}{err.f && <p class="err">{err.f}</p>}</div></details>
+        <details><summary>A note to 2am me</summary><div class="stack wide"><Field id="note" label="What does 2am you need to hear?" value={note} set={setNote} area max={180} hint="You'll see it when the answer is no. It stays on this device." /></div></details></div></details>
+      <div class="stack"><div class="row"><button class="btn">Lock it</button>{!l && <button type="button" class="link" style="padding-inline:12px" onClick={() => go("start")}>Back</button>}</div>{l && <p class="small soft">You start with {usd(have)} of play money, so nothing here can cost you. Signed in as {l.who || cut(l.me)}. <button type="button" class="link small" onClick={out}>Sign out</button></p>}</div></form>
   </Frame>;
 }
 function AddPerson({ add, label }: { add: (n: string, a: string) => string | void; label: string }) {
@@ -155,7 +144,7 @@ function AddPerson({ add, label }: { add: (n: string, a: string) => string | voi
 }
 
 // ---------------------------------------------------------------- home
-const Nav = ({ at, go }: { at: Screen; go: Ctx["go"] }) => <nav aria-label="Main">{([["home", "This week"], ["people", "People"], ["rules", "Rules"]] as [Screen, string][]).map(([s, t]) => <button aria-current={at === s ? "page" : undefined} onClick={() => go(s)}>{t}</button>)}</nav>;
+const Nav = ({ at, go }: { at: Screen; go: Ctx["go"] }) => <nav aria-label="Main">{([["home", "This week"], ["people", "People"], ["rules", "Rules"], ...(live() ? [["account", "Account"]] : [])] as [Screen, string][]).map(([s, t]) => <button aria-current={at === s ? "page" : undefined} onClick={() => go(s)}>{t}</button>)}</nav>;
 const lv = () => { const l = eng.plan!.limit; return l ? eng.left() / l : 0; };
 const Left = () => <Big n={usd(eng.left())} under={`left this week, of ${usd(eng.plan!.limit)}`} />;
 const TITLE: Record<Change, string> = { limit: "Higher weekly limit", waits: "Shorter waits", friend: "Change of friend", close: "Take everything out" };
@@ -174,17 +163,19 @@ function Home(x: Ctx) {
   return <Frame level={lv()} label={`The sun shows ${usd(eng.left())} left of ${usd(p.limit)}`} said={<Left />}>
     <Nav at="home" go={x.go} />
     <div class="stack wide"><H>{usd(p.balance)} safe from you</H><p class="soft">{r ? `${usd(r.amount)} is yours to spend again on ${day(r.at)}.` : "You haven't spent a thing this week. Look at you."}</p>
-      <div class="row"><button class="btn" onClick={() => x.go("pay")}>Pay someone</button><button class="btn line" aria-expanded={adding} onClick={() => setAdding(!adding)}>Add money</button></div>
-      {adding && <form class="wait stack wide" noValidate onSubmit={(e) => { e.preventDefault(); const n = parseMoney(amt); if (!n) return setErr("Enter an amount above zero, like 50."); if (n > eng.wallet) return setErr(`Your wallet has ${usd(eng.wallet)}.`); x.act(() => eng.deposit(n), `${usd(n)} added`).then((ok) => { if (ok) { setAdding(false); setAmt(""); } }); setErr(""); }}><Money id="add" label="Amount to add" value={amt} set={setAmt} error={err} focus /><div class="row"><button class="btn small">Add money</button><span class="small soft">Your wallet has {usd(eng.wallet)}</span></div></form>}</div>
+      {live() && !p.history.length && !eng.nextReturn() && p.balance > 0 && <div class="wait stack"><h2>Go on, test it</h2><p class="small">Your limit is {usd(p.limit)} a week. Ask for {usd(p.limit * 2)} and see what happens.</p><div><button class="btn small" onClick={() => { dare = String(p.limit * 2 / 100); x.go("pay"); }}>Try to take {usd(p.limit * 2)}</button></div></div>}
+      <div class="row"><button class="btn" onClick={() => x.go("pay")}>Pay someone</button><button class="btn line" aria-expanded={adding} onClick={() => setAdding(!adding)}>Lock more</button></div>
+      {adding && <form class="wait stack wide" noValidate onSubmit={(e) => { e.preventDefault(); const n = parseMoney(amt); if (!n) return setErr("Enter an amount above zero, like 50."); if (n > eng.wallet) return setErr(`You have ${usd(eng.wallet)} unlocked.`); x.act(() => eng.deposit(n), `${usd(n)} locked`).then((ok) => { if (ok) { setAdding(false); setAmt(""); } }); setErr(""); }}><Money id="add" label="Lock away" value={amt} set={setAmt} error={err} focus /><div class="row"><button class="btn small">Lock it</button><span class="small soft">You have {usd(eng.wallet)} unlocked</span></div></form>}</div>
     <Waiting {...x} />
-    <section><h2>Recent</h2>{p.history.length ? <ul class="list">{p.history.slice(0, 8).map((e) => <li><div class="grow"><div class="t">{e.name}</div><div class="soft small">{shortDay(e.at)}, {clock(e.at)}</div></div>{e.sent ? <span class="t num">{usd(e.sent)}</span> : <span class="t no">Refused{e.asked ? ` ${usd(e.asked)}` : ""}</span>}</li>)}</ul> : <p class="soft" style="margin-top:8px">Nothing yet. When you pay someone, it shows up here, and only you see how much.</p>}</section>
+    <section><h2>Recent</h2>{p.history.length ? <ul class="list">{p.history.slice(0, 8).map((e) => <li><div class="grow"><div class="t">{e.name}</div><div class="soft small">{shortDay(e.at)}, {clock(e.at)}</div></div>{e.sent ? <span class="t num">{usd(e.sent)}</span> : <span class="t no">Refused{e.asked ? ` ${usd(e.asked)}` : ""}</span>}</li>)}</ul> : <p class="soft" style="margin-top:8px">{eng.nextReturn() ? "The details stay on the device you paid from." : "Nothing yet. When you pay someone, it shows up here, and only you see how much."}</p>}</section>
   </Frame>;
 }
 
+let dare = ""; // the amount the first test fills in
 // ---------------------------------------------------------------- pay
 function Pay({ go, setLast, act }: Ctx) {
   const p = eng.plan!, ready = p.payees.filter((q) => q.readyAt <= eng.now), waiting = p.payees.filter((q) => q.readyAt > eng.now);
-  const [who, setWho] = useState(ready[0]?.id ?? ""), [amt, setAmt] = useState(""), [err, setErr] = useState(""), [busy, setBusy] = useState(false);
+  const [who, setWho] = useState(ready[0]?.id ?? ""), [amt, setAmt] = useState(() => { const d = dare; dare = ""; return d; }), [err, setErr] = useState(""), [busy, setBusy] = useState(false);
   const n = parseMoney(amt) ?? 0, left = eng.left(), after = left - n, over = after < 0;
   const send = (e: Event) => { e.preventDefault(); if (busy) return; if (!who) return setErr("Choose who to pay."); if (!n) return setErr("Enter an amount, like 20."); setErr("");
     if (live()) { let e2: Entry | undefined; act(async () => { e2 = await live()!.pay(who, n); }).then((ok) => { if (ok && e2) { setLast(e2); go(e2.sent ? "sent" : "no"); } }); return; }
@@ -236,6 +227,18 @@ function Rules(x: Ctx) {
     <section class="stack"><h2>{p.friend ? `${p.friend} says no with you` : "You're doing this solo"}</h2>{p.friend ? <><p class="soft">They can block new people and higher limits. They can't see or touch your money.</p>{live() && <><p class="soft">Asked for a change? Send them this link so they know.</p><div><CopyLink x={x} wide /></div></>}{!p.pending.friend && <div><button class="link" onClick={() => x.act(() => eng.setFriend(""), `Asked. ${p.friend} can refuse this for ${days(p.changeWait)}.`)}>Remove {p.friend}</button></div>}</> : <FriendForm {...x} />}</section>
     {!p.pending.close && <section class="stack"><h2>Take everything out</h2><p class="soft">Your {usd(p.balance)} is all yours, in {days(p.changeWait)}.{p.friend ? ` ${p.friend} can make you wait once more, but can't stop you.` : ""}</p><div><button class="btn line small" onClick={() => x.act(() => eng.requestClose(), `Asked. Your money can come back in ${days(p.changeWait)}.`)}>Ask to take everything out</button></div></section>}
   </Frame>;
+}
+function Account(x: Ctx & { see: () => void; out: () => void }) {
+  const l = live()!, p = eng.plan!;
+  return <Frame level={lv()} short label="The sun shows what is left this week" said={<Left />}><Nav at="account" go={x.go} />
+    <div class="stack"><H>{l.who || "Your account"}</H><p class="soft">{l.who ? "Signed in with your email. No password to lose." : "Signed in with your own wallet."}</p></div>
+    <section class="stack"><h2>Your money</h2><dl class="dl"><div><dt>Locked away</dt><dd>{usd(p.balance)}</dd></div><div><dt>Not locked</dt><dd>{usd(l.wallet)}</dd></div><div><dt>You can spend this week</dt><dd>{usd(eng.left())}</dd></div></dl>
+      <p class="small soft">It's play money. Sundown runs on BNB's test network, so the dollars are free and can't be cashed out. The lock is real: not even we can open it early.</p>
+      {l.wallet < 10000 && <div><button class="btn line small" onClick={() => x.act(() => l.testMoney(), "$1,000 more to play with")}>Get $1,000 more</button></div>}</section>
+    <section class="stack"><h2>Your lock</h2><dl class="dl"><div><dt>Weekly limit</dt><dd>{usd(p.limit)}</dd></div><div><dt>Wait to change a rule</dt><dd>{days(p.changeWait)}</dd></div><div><dt>Wait to pay someone new</dt><dd>{days(p.payeeWait)}</dd></div><div><dt>Friend who can say no</dt><dd>{p.friend || "Nobody yet"}</dd></div></dl><div><button class="btn line small" onClick={() => x.go("rules")}>Change my rules</button></div></section>
+    <section class="stack"><h2>Your wallet address</h2><p class="num" style="overflow-wrap:anywhere">{l.me}</p><div class="row"><button class="btn line small" onClick={() => x.act(() => navigator.clipboard.writeText(l.me), "Copied")}>Copy</button><a class="btn line small" href={`https://testnet.bscscan.com/address/${l.me}`} target="_blank" rel="noreferrer">See it on BNB Chain</a></div></section>
+    <section class="stack"><h2>What strangers see</h2><p class="soft">Your amounts are sealed. Take a look for yourself.</p><div><button class="btn line small" onClick={x.see}>Look as a stranger</button></div></section>
+    <div><button class="btn line" onClick={x.out}>{byEmail() ? "Sign out" : "Leave"}</button></div></Frame>;
 }
 function FriendForm(x: Ctx) {
   const [f, set] = useState(""), [a, setA] = useState(""), [err, setErr] = useState(""), l = live();
