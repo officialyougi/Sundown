@@ -12,8 +12,8 @@ const UNIT = 10_000n, ZERO = "0x" + "0".repeat(64), KIND: Record<Change, number>
 const OP = "0x49628fd1471006c1482da88028e9ce4dbb080b815c9b0344d39e5a8e6ec1419f"; // UserOperationEvent
 const MINE = -1, ADDED = parseAbiItem("event PayeeAdded(address indexed owner, address indexed payee, uint64 readyAt)");
 /** What an email user reads while they wait. Wallet users get the exact step, because they have to approve it. */
-const PLAIN: [RegExp, string][] = [[/turn on your rules/, "Turning on your rules"], [/take your deposit|put the money in/, "Locking your money"], [/get your dollars|seal them/, "Getting your balance ready"], [/ask to pay/, "Asking your lock"], [/add someone new/, "Adding them"], [/remove them/, "Removing them"], [/^Sealing/, "Hiding the amount from everyone else"], [/^Checking/, "Checking your rules"], [/^Waiting for BNB/, "Almost there"], [/^Getting your money/, "Getting your balance ready"], [/^Opening/, "Updating your numbers"], [/Approve in your wallet/, "Saving your change"]];
-const GRANT = 100_000; // cents of test money handed out at a time
+const PLAIN: [RegExp, string][] = [[/turn on your rules/, "Turning on your rules"], [/take your deposit|put the money in/, "Locking your money"], [/get your dollars|seal them/, "Bringing in your money"], [/ask to pay/, "Asking your lock"], [/add someone new/, "Adding them"], [/remove them/, "Removing them"], [/^Sealing/, "Hiding the amount from everyone else"], [/^Checking/, "Checking your rules"], [/^Waiting for BNB/, "Almost there"], [/^Getting your money/, "Getting the lock ready"], [/^Opening/, "Updating your numbers"], [/Approve in your wallet/, "Saving your change"]];
+const MOST = 10_000_000n * UNIT; // $100,000, the most a new lock can ask for
 type Eth = { request(a: { method: string; params?: unknown[] }): Promise<any>; on?(e: string, f: () => void): void; pay?(to: string, data: string, gas: string): Promise<string>; who?: string };
 const secs = (d: number) => Math.round(d * 86400), low = (a: string) => a.toLowerCase(), low0 = (a: string) => low(a) === zeroAddress;
 /** Names, the note and the list of people stay on this device. Amounts are never stored. */
@@ -41,7 +41,7 @@ export class Live {
   readonly live = true as const;
   plan: Plan | null = null; wallet = 0; gas = 0n; free = false; who = ""; opened = false; refresh: () => void = () => {}; say: (s: string) => void = () => {};
   /** Email wallets never show a second window, so don't tell people to look for one. */
-  private quiet = false; private funding: Promise<void> | null = null;
+  private quiet = false; private preparing: Promise<void> | null = null;
   private step(s: string) { if (!this.quiet) this.say(this.free ? PLAIN.find(([k]) => k.test(s))?.[1] ?? s : s); }
   private pub = createPublicClient({ chain: bscTestnet, transport: http(__RPC__) }); private sdk!: ZamaSDK; private wal!: ReturnType<typeof createWalletClient>;
   private notes = blank(); private spentBy: { day: number; cents: number }[] = []; private asked = new Map<string, number>(); private seen = new Map<string, bigint>(); private shift = 0; private planLive = false;
@@ -145,21 +145,25 @@ export class Live {
     const e: any = await this.sdk.encrypt({ values: [{ value: BigInt(c) * UNIT, type: "euint64" }], contractAddress: LOCK, userAddress: this.me } as any); return [e.encryptedValues[0], e.inputProof];
   }
   private async after() { await this.read(); await this.open(); this.refresh(); }
-  /** Free test dollars, already sealed. Picks up where it stopped if someone closes the page halfway. */
-  async testMoney() {
-    const want = BigInt(GRANT) * UNIT, bal = (f: any, args: any): Promise<bigint> => this.pub.readContract({ address: OPEN, abi: T, functionName: f, args } as any) as any;
-    if (await bal("balanceOf", [this.me]) < want) await this.send(OPEN, T, "mint", [this.me, want], "1 of 3. Approve in your wallet: get your dollars");
-    if (await bal("allowance", [this.me, TOKEN]) < want) await this.send(OPEN, T, "approve", [TOKEN, want], "2 of 3. Approve in your wallet: let the token seal them");
-    await this.send(TOKEN, T, "wrap", [this.me, want], "3 of 3. Approve in your wallet: seal them"); await this.after();
+  /** Brings in exactly what someone wants to lock, as test dollars. Picks up where it stopped if the page closed halfway. */
+  private async bring(c: number) {
+    const want = BigInt(c) * UNIT, get = (f: any, args: any): Promise<bigint> => this.pub.readContract({ address: OPEN, abi: T, functionName: f, args } as any) as any, have = await get("balanceOf", [this.me]);
+    if (have < want) await this.send(OPEN, T, "mint", [this.me, want - have], "Approve in your wallet: get your dollars");
+    if (await get("allowance", [this.me, TOKEN]) < want) await this.send(OPEN, T, "approve", [TOKEN, this.free ? MOST : want], "Approve in your wallet: let the token seal them");
+    await this.send(TOKEN, T, "wrap", [this.me, want], "Approve in your wallet: seal them"); await this.read(); this.wallet += c;
   }
-  /** Gets the money ready while the person is still picking their limit, so nobody has to ask for it. */
-  fund(): Promise<void> {
-    if (this.wallet > 0 || this.planLive) return Promise.resolve(); if (this.funding) return this.funding;
-    this.quiet = this.free; return this.funding = this.testMoney().finally(() => { this.quiet = false; this.funding = null; });
+  /** Email wallets do the two plain permissions while the person is still choosing, so locking is quicker. No money moves here. */
+  prepare(): Promise<void> {
+    if (!this.free || this.planLive) return Promise.resolve(); if (this.preparing) return this.preparing; this.quiet = true;
+    return this.preparing = (async () => {
+      if (await this.pub.readContract({ address: OPEN, abi: T, functionName: "allowance", args: [this.me, TOKEN] }) < MOST / 2n) await this.send(OPEN, T, "approve", [TOKEN, MOST], "");
+      await this.allow("");
+    })().catch(() => { /* locking does these itself if they are missing */ }).finally(() => { this.quiet = false; this.preparing = null; });
   }
+  private async allow(n: string) { if (!await this.pub.readContract({ address: TOKEN, abi: T, functionName: "isOperator", args: [this.me, LOCK] })) await this.send(TOKEN, T, "setOperator", [LOCK, Math.floor(this.now / 1000) + 3600], n + "Approve in your wallet: let Sundown take your deposit, for one hour"); }
   async start(s: Setup & { friendAddr?: string }) {
-    if (!this.planLive && !this.wallet) { const job = this.fund(); if (this.free) this.quiet = false; this.step("Getting your money ready"); await job; }
-    if (s.deposit > this.wallet) throw new RuleError("Your wallet does not have that much.");
+    if (this.preparing) { const job = this.preparing; this.quiet = false; this.step("Getting your money ready"); await job; }
+    if (s.deposit > this.wallet) await this.bring(s.deposit - this.wallet);
     if (!this.planLive) { const [v, proof] = await this.seal(s.limit), people = s.payees.map((x) => low(x.addr)); if (new Set(people).size !== people.length) throw new RuleError("Two people have the same address.");
       const old = this.notes; this.notes = { ...blank(), names: { ...old.names, ...Object.fromEntries(s.payees.map((x) => [low(x.addr), x.name])) }, people, note: s.note.trim(), friend: s.friend.trim(), setAt: this.now, plan: MINE }; this.keep(); // saved first, so closing the page halfway loses nothing
       await this.lock("startPlan", [v, proof, secs(s.payeeWait), secs(s.changeWait), s.friendAddr || zeroAddress, people], "1 of 3. Approve in your wallet: turn on your rules");
@@ -167,8 +171,8 @@ export class Live {
     await this.deposit(s.deposit, true);
   }
   async deposit(c: number, first = false) {
-    if (c > this.wallet) throw new RuleError("Your wallet does not have that much."); const n = first ? ["2 of 3. ", "3 of 3. "] : ["", ""];
-    if (!await this.pub.readContract({ address: TOKEN, abi: T, functionName: "isOperator", args: [this.me, LOCK] })) await this.send(TOKEN, T, "setOperator", [LOCK, Math.floor(this.now / 1000) + 3600], n[0] + "Approve in your wallet: let Sundown take your deposit, for one hour");
+    if (c > this.wallet) await this.bring(c - this.wallet); const n = first ? ["2 of 3. ", "3 of 3. "] : ["", ""];
+    await this.allow(n[0]);
     const before = this.plan?.balance ?? 0, [v, proof] = await this.seal(c); await this.lock("deposit", [v, proof], n[1] + "Approve in your wallet: put the money in"); await this.after();
     if (this.plan!.balance - before !== c) throw new RuleError("The deposit didn't arrive. Nothing moved.");
   }
