@@ -1,0 +1,21 @@
+{
+  "name": "sundown-app",
+  "version": "1.0.0",
+  "directories": {
+    "test": "test"
+  },
+  "scripts": {
+    "build": "tsc && node build.mjs"
+  },
+  "type": "module",
+  "dependencies": {
+    "@fontsource-variable/mona-sans": "5.3.1",
+    "@fontsource-variable/radio-canada-big": "5.3.1",
+    "esbuild": "0.28.2",
+    "preact": "10.29.8"
+  },
+  "devDependencies": {
+    "@foundry-rs/anvil": "1.7.1",
+    "typescript": "5.9.3"
+  }
+}

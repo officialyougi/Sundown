@@ -1,0 +1,11 @@
+import test from "node:test"; import assert from "node:assert/strict";
+import { Practice, DAY, parseMoney } from "../src/engine.ts";
+const A = (n: number) => "0x" + String(n).padStart(40, "0");
+const mk = () => { const e = new Practice(Date.UTC(2026, 11, 22, 9)); e.start({ limit: 10000, deposit: 50000, payeeWait: 2, changeWait: 3, friend: "Maya", note: "", payees: [{ name: "Shop", addr: A(1) }] }); return e; };
+test("over the limit moves nothing", () => { const e = mk(); assert.equal(e.pay("1", 6000).sent, 6000); assert.equal(e.pay("1", 4001).sent, 0); assert.equal(e.pay("1", 4000).sent, 4000); assert.equal(e.plan!.balance, 40000); assert.equal(e.plan!.refusals, 1); });
+test("rolling week, no double spend", () => { const e = mk(); e.pay("1", 10000); e.now += 6 * DAY; assert.equal(e.pay("1", 1).sent, 0); e.now += DAY; assert.equal(e.pay("1", 10000).sent, 10000); });
+test("new payee waits, friend can refuse only before ready", () => { const e = mk(); const x = e.addPayee("New", A(2)); assert.throws(() => e.pay(x.id, 1)); e.now += 2 * DAY; assert.throws(() => e.friendRefusePayee(x.id)); assert.equal(e.pay(x.id, 1).sent, 1); });
+test("raise waits, lower is instant, approval expires", () => { const e = mk(); assert.equal(e.setLimit(5000), true); assert.equal(e.setLimit(90000), false); assert.throws(() => e.apply("limit")); e.now += 5 * DAY + 1; assert.throws(() => e.apply("limit"), /expired/); });
+test("close: one extension, then all money returns, allowance is not reset", () => { const e = mk(); e.pay("1", 10000); e.requestClose(); e.friendMoreTime(); assert.throws(() => e.friendMoreTime()); assert.throws(() => e.friendRefuse("close")); e.now += 3 * DAY; assert.throws(() => e.apply("close")); e.now += 3 * DAY - 1; assert.throws(() => e.apply("close")); e.now += 1; e.apply("close"); assert.equal(e.wallet, 90000); });
+test("looser waits cannot rush", () => { const e = mk(); assert.equal(e.setWaits(1, 1), false); e.requestClose(); e.now += DAY; assert.throws(() => e.apply("close")); });
+test("money parser", () => { for (const [s, n] of [["12", 1200], ["12.5", 1250], ["$1,200.50", 120050], ["0.07", 7]] as const) assert.equal(parseMoney(s), n); for (const s of ["", "-1", "1e9", "1.234", "abc", "12,34", "NaN", "."]) assert.equal(parseMoney(s), null); });
