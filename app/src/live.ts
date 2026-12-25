@@ -23,6 +23,7 @@ const WORDS: Record<string, string> = {
   ChangeExpired: "This approval expired. Ask again.", AlreadyExtended: "You already asked for more time.", TooLate: "Too late. The wait is over.", CloseCannotBeRefused: "You can ask for more time, not refuse.", NotTheFriend: "This wallet isn't the friend on that lock.", UntrustedHandle: "The token gave an unexpected answer. Nothing moved." };
 const findData = (e: any): Hex | undefined => { for (let x = e, i = 0; x && i < 8; x = x.cause, i++) { const d = typeof x.data === "string" ? x.data : x.data?.data; if (typeof d === "string" && /^0x[0-9a-f]{8}/i.test(d)) return d as Hex; } };
 export function explain(e: any): string {
+  if (new URLSearchParams(location.search).has("why")) { const m: string[] = []; for (let x = e, i = 0; x && i < 6; x = x.cause, i++) m.push(`${x.name ?? ""} ${x.code ?? ""} ${String(x.message ?? x).slice(0, 500)}`); return m.join(" < "); }
   if (e instanceof RuleError) return e.message; if (e?.signin) return DOORWORDS;
   const text = [e?.message, e?.shortMessage, e?.details, e?.cause?.message, e?.cause?.cause?.message].join(" ");
   for (let x = e, i = 0; x && i < 8; x = x.cause, i++) if (x.code === 4001) return "You said no in your wallet. Nothing happened.";

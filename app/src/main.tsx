@@ -40,7 +40,7 @@ function App() {
   const [toast, setToast] = useState("");
   const [, bump] = useState(0);
   const redraw = () => bump((n) => n + 1);
-  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(""), 4200); return () => clearTimeout(t); }, [toast]);
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(""), location.search.includes("why") ? 600000 : Math.max(4200, toast.length * 90)); return () => clearTimeout(t); }, [toast]);
   useEffect(() => { document.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true }); scrollTo(0, 0); }, [screen, eyes]);
   const go = (s: Screen) => { setScreen(s); setEyes("you"); };
   const [step, setStep] = useState(""), entering = useRef(false);
