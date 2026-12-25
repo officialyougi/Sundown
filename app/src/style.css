@@ -87,6 +87,9 @@ input[type=range]::-moz-range-thumb{width:34px;height:34px;border-radius:50%;bac
 .facts li{padding:7px 0}
 .dl>div{display:flex;justify-content:space-between;gap:20px;padding:13px 0;border-bottom:1px solid var(--line)}.dl dt{color:var(--soft)}.dl dd{font-weight:600;text-align:right;overflow-wrap:anywhere}
 
+.working{position:fixed;inset:0;z-index:9;display:grid;place-items:center;background:rgba(21,17,56,.82);color:#fff;text-align:center;padding:24px}.working p{font-size:22px;font-weight:600;max-width:24em;margin:22px auto 0;text-wrap:balance}.working .small{font-size:16px;font-weight:500;color:#c9c3e6;margin-top:8px}
+.sun{display:block;width:72px;height:72px;border-radius:50%;background:#ff4b2e;margin:auto;animation:dip 2.4s ease-in-out infinite alternate}@keyframes dip{from{transform:translateY(-10px)}to{transform:translateY(12px)}}
+a{color:inherit}
 /* practice bar */
 .practice{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--paper);border-top:1.5px solid var(--line);display:flex;align-items:center;gap:8px 20px;padding:9px clamp(16px,2.4vw,32px) calc(9px + env(safe-area-inset-bottom));font-size:15px;flex-wrap:wrap}
 .night~.practice{background:#151138;color:#fff;--line:#4a4288;--ink:#fff;--soft:#c9c3e6}

@@ -21,9 +21,14 @@ Public: addresses, times, the length of the waits, and money wrapped from an ope
 | Part | State |
 |---|---|
 | Contract | Written and tested locally: 27 tests, including attack tests and an invariant test |
-| Launch transaction | Simulated against BNB testnet. Not deployed yet |
-| App (`docs/index.html`) | All screens, running on practice money in the browser. Not connected to the contract yet |
+| Launch | Live on BNB testnet at [`0x986de86a32fac8d8b2b96a908f6935d986bfaf07`](https://testnet.bscscan.com/address/0x986de86a32fac8d8b2b96a908f6935d986bfaf07). The code on chain matches this source |
+| App (`docs/`) | Connects to that contract. Anyone with a wallet can use it with free test dollars. "Look around first" runs on practice money |
+| Rehearsal | Every screen run in a browser against a fork of the test network, with real encryption from Zama's service. Opening numbers was simulated there, because a fork's values don't exist on the real network |
 | Audit | None. Do not use real savings |
+
+## What stays on your device
+
+Names, your note and the list of people you can pay are kept in this browser. Clear it and you'd need to add names again. Amounts are never stored, and opening them takes one free signature that lasts until the tab closes. There is no server.
 
 Known limits and the threat list are in [notes/THREATS.md](notes/THREATS.md).
 
@@ -37,7 +42,7 @@ cd app && npm ci && node --test test/engine.test.ts
 npm run build      # writes the site to docs/
 ```
 
-Run `forge build` before the app build, since the launch page includes the compiled contract.
+Run `forge build` before the app build, since the site includes the compiled contract.
 
 ## Built with
 

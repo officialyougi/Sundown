@@ -1,0 +1,1 @@
+import{a as r}from"./part-4ZYO6AQN.js";function t(){let e=import.meta.url;return typeof e=="string"&&e.length>0?e:typeof process<"u"&&typeof process.versions?.node=="string"&&typeof __filename=="string"&&typeof r=="function"?r("node:url").pathToFileURL(__filename).href:e}var s=t();export{s as wasmBaseUrl};

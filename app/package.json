@@ -11,8 +11,10 @@
   "dependencies": {
     "@fontsource-variable/mona-sans": "5.3.1",
     "@fontsource-variable/radio-canada-big": "5.3.1",
+    "@zama-fhe/sdk": "3.10.0",
     "esbuild": "0.28.2",
-    "preact": "10.29.8"
+    "preact": "10.29.8",
+    "viem": "2.58.15"
   },
   "devDependencies": {
     "@foundry-rs/anvil": "1.7.1",
