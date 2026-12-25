@@ -18,7 +18,7 @@ function Bridge() {
 function start(w: Way) {
   if (started) return; started = true; const [name, coin, look] = CHAINS[w.chain], at = document.createElement("div"); document.body.append(at);
   const chain: any = { id: w.chain, name, nativeCurrency: { name: coin, symbol: coin, decimals: 18 }, rpcUrls: { default: { http: [w.rpc] }, privyWalletOverride: { http: [w.rpc] } }, blockExplorers: { default: { name: "BscScan", url: look } } };
-  createRoot(at).render(e(PrivyProvider, { appId: APP, config: { defaultChain: chain, supportedChains: [chain], appearance: { theme: w.dark ? "dark" : "light", accentColor: w.color as `#${string}`, walletList: ["metamask", "detected_ethereum_wallets", "rainbow", "wallet_connect"], showWalletLoginFirst: false }, embeddedWallets: { ethereum: { createOnLogin: "all-users" }, showWalletUIs: true } } } as any, e(Bridge)));
+  createRoot(at).render(e(PrivyProvider, { appId: APP, config: { defaultChain: chain, supportedChains: [chain], appearance: { theme: w.dark ? "dark" : "light", accentColor: w.color as `#${string}`, walletList: ["detected_ethereum_wallets", "metamask", "binance", "okx_wallet", "bitget_wallet", "wallet_connect"], showWalletLoginFirst: false }, embeddedWallets: { ethereum: { createOnLogin: "all-users" }, showWalletUIs: true } } } as any, e(Bridge)));
 }
 const until = <T,>(f: () => T | undefined | false | null, ms: number, why: string) => new Promise<T>((ok, bad) => { const look = () => { const v = f(); if (v) { stop(); ok(v); } }, t = setTimeout(() => { stop(); bad(no(why)); }, ms), stop = () => { clearTimeout(t); ears.delete(look); }; ears.add(look); look(); });
 const ready = async (w: Way) => { start(w); await until(() => now.ready, 25000, "signin: slow"); };
@@ -46,7 +46,7 @@ export async function email(w: Way, returning: boolean, open: () => void): Promi
 }
 export async function phone(w: Way, open: () => void): Promise<Eth> {
   await ready(w);
-  const got = await new Promise<any>((ok, bad) => { now.linked = (x: any) => { now.linked = now.fail = undefined; ok(x); }; now.fail = (c: string) => { now.linked = now.fail = undefined; bad(gone(c)); }; open(); now.connectWallet(); });
+  const got = await new Promise<any>((ok, bad) => { now.linked = (x: any) => { now.linked = now.fail = undefined; ok(x); }; now.fail = (c: string) => { now.linked = now.fail = undefined; bad(gone(c)); }; open(); now.connectWallet({ description: "Pick the one you already use. Yours not here? Search for it." }); });
   return wrap(got, w);
 }
 export async function out(w: Way) { await ready(w); if (now.authenticated) await now.logout(); }
