@@ -1,3 +1,5 @@
+![Sundown](app/brand/share.png)
+
 # Sundown
 
 The spending limit you can't talk yourself out of.

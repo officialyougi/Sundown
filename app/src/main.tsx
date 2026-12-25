@@ -1,3 +1,4 @@
+import { Logo } from "./logo";
 import { h, render, Fragment, type ComponentChildren as Kids } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Practice, DAY, parseMoney, ADDRESS, RuleError, type Change, type Entry, type Setup } from "./engine";
@@ -5,7 +6,6 @@ import { Sky } from "./sky"; import { Landing } from "./landing"; import type { 
 declare const __RPC__: string;
 const DOOR: Look = { chain: 97, rpc: __RPC__, color: "#d8341b", dark: false, email: true, title: "Let's get you in", line: "Pick one. It takes about a minute." };
 
-const NAME = "Sundown";
 const usd = (c: number) => "$" + (c / 100).toLocaleString("en-US", { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 });
 const day = (t: number) => new Date(t).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 const shortDay = (t: number) => new Date(t).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
@@ -78,7 +78,7 @@ interface Ctx { connect: (then?: () => void) => void; go: (s: Screen) => void; a
 
 function Frame(p: { level: number; night?: boolean; live?: boolean; short?: boolean; label: string; said: Kids; children: Kids }) {
   return <div class={"app" + (p.night ? " night" : "")}>
-    <div class={"scene" + (p.short ? " short" : "")}><Sky level={p.level} night={p.night} live={p.live} label={p.label} /><div class={"said" + (p.level < 0.1 ? " pale" : "")}><div class="brand">{NAME}</div>{p.said}</div></div>
+    <div class={"scene" + (p.short ? " short" : "")}><Sky level={p.level} night={p.night} live={p.live} label={p.label} /><div class={"said" + (p.level < 0.1 ? " pale" : "")}><div class="brand"><Logo /></div>{p.said}</div></div>
     <main class="panel"><div class="in">{p.children}</div></main>
   </div>;
 }
@@ -133,7 +133,7 @@ function SetupFlow({ go, act, out }: Ctx & { out: () => void }) {
           {people.length < 5 && <AddPerson key={people.length} label="Add to list" add={(name, addr) => { if (people.some((p) => p.addr.toLowerCase() === addr.toLowerCase())) return "That address is already on your list."; setPeople([...people, { name, addr }]); }} />}</div></details>
         <details open={!!err.f || undefined}><summary>A friend who'll say no with me</summary><div class="stack wide"><p class="soft">They can block a higher limit or someone new. They can't see your money, touch it or keep it from you.</p><Field id="friend" label="Their name" value={friend} set={setFriend} max={30} />{l && <Field id="friendaddr" label="Their wallet address" value={fa} set={setFa} max={42} />}{err.f && <p class="err">{err.f}</p>}</div></details>
         <details><summary>A note to 2am me</summary><div class="stack wide"><Field id="note" label="What does 2am you need to hear?" value={note} set={setNote} area max={180} hint="You'll see it when the answer is no. It stays on this device." /></div></details></div></details>
-      <div class="stack"><div class="row"><button class="btn">Lock it</button>{!l && <button type="button" class="link" style="padding-inline:12px" onClick={() => go("start")}>Back</button>}</div>{l && <p class="small soft">Test dollars, on BNB Testnet. Signed in as {l.who || cut(l.me)}. <button type="button" class="link small" onClick={out}>Sign out</button></p>}</div></form>
+      <div class="stack"><div class="row"><button class="btn">Lock it</button>{!l && <button type="button" class="link" style="padding-inline:12px" onClick={() => go("start")}>Back</button>}</div>{l && <p class="small soft">On BNB Testnet. Signed in as {l.who || cut(l.me)}. <button type="button" class="link small" onClick={out}>Sign out</button></p>}</div></form>
   </Frame>;
 }
 function AddPerson({ add, label }: { add: (n: string, a: string) => string | void; label: string }) {
@@ -232,7 +232,7 @@ function Account(x: Ctx & { see: () => void; out: () => void }) {
   return <Frame level={lv()} short label="The sun shows what is left this week" said={<Left />}><Nav at="account" go={x.go} />
     <div class="stack"><H>{l.who || "Your account"}</H><p class="soft">{l.who ? "Signed in with your email. No password to lose." : "Signed in with your own wallet."}</p></div>
     <section class="stack"><h2>Your money</h2><dl class="dl"><div><dt>Locked away</dt><dd>{usd(p.balance)}</dd></div>{l.wallet > 0 && <div><dt>Taken out, not locked</dt><dd>{usd(l.wallet)}</dd></div>}<div><dt>You can spend this week</dt><dd>{usd(eng.left())}</dd></div></dl>
-      <p class="small soft">Test dollars, on BNB Testnet. Not even we can open your lock early.</p></section>
+      <p class="small soft">On BNB Testnet. Not even we can open your lock early.</p></section>
     <section class="stack"><h2>Your lock</h2><dl class="dl"><div><dt>Weekly limit</dt><dd>{usd(p.limit)}</dd></div><div><dt>Wait to change a rule</dt><dd>{days(p.changeWait)}</dd></div><div><dt>Wait to pay someone new</dt><dd>{days(p.payeeWait)}</dd></div><div><dt>Friend who can say no</dt><dd>{p.friend || "Nobody yet"}</dd></div></dl><div><button class="btn line small" onClick={() => x.go("rules")}>Change my rules</button></div></section>
     <section class="stack"><h2>Your wallet address</h2><p class="num" style="overflow-wrap:anywhere">{l.me}</p><div class="row"><button class="btn line small" onClick={() => x.act(() => navigator.clipboard.writeText(l.me), "Copied")}>Copy</button><a class="btn line small" href={`https://testnet.bscscan.com/address/${l.me}`} target="_blank" rel="noreferrer">See it on BNB Chain</a></div></section>
     <section class="stack"><h2>What strangers see</h2><p class="soft">Your amounts are sealed. Take a look for yourself.</p><div><button class="btn line small" onClick={x.see}>Look as a stranger</button></div></section>

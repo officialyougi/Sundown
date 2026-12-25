@@ -1,3 +1,4 @@
+import { Logo } from "./logo";
 import { h, Fragment, type ComponentChildren as Kids } from "preact"; import { useEffect, useRef, useState } from "preact/hooks"; import { DaySky } from "./sky"; import { Jar } from "./jar";
 const CONTRACT = "https://testnet.bscscan.com/address/0x986de86a32fac8d8b2b96a908f6935d986bfaf07";
 export interface Doors { connect: () => void; look: () => void }
@@ -58,13 +59,13 @@ const ASK: [string, Kids][] = [
   ["Can you see my money, or take it?", <>No and no. There's no boss here, not even us. Nobody can change the rules, and you can <a href={CONTRACT} target="_blank" rel="noreferrer">look at the contract yourself</a>.</>],
   ["How does it say no without seeing the number?", "Clever maths, made by Zama. It can tell that you're over your limit without ever learning the amount."],
   ["What do I need?", "Just an email. Or bring a wallet like MetaMask if you have one."],
-  ["Can I lock real dollars?", "Not yet. Sundown is on BNB Testnet and uses test dollars. Zama, which seals your amounts, isn't on BNB's main network yet."]];
+  ["Which network is it on?", "BNB Testnet, with test dollars. Zama seals every amount there."]];
 
 export function Landing(d: Doors) {
-  return <div class="land"><header class="top"><a class="brand" href="#">Sundown</a><button class="btn small" onClick={d.connect}>Sign in</button></header>
+  return <div class="land"><header class="top"><a class="brand" href="#"><Logo /></a><button class="btn small" onClick={d.connect}>Sign in</button></header>
     <main><Day {...d} /><Argue connect={d.connect} /><See />
       <section class="pal"><div class="w split"><h2>Bring a friend who isn't scared of you</h2><div><p class="lead">You know the one. When you try to change the rules, they can say no too.</p><ul class="friend"><li>They can't see your money.</li><li>They can't touch your money.</li><li>They can't keep you locked in.</li><li><b>They can say "absolutely not".</b></li></ul><p class="fine">No friend like that? Sundown works fine on its own.</p></div></div></section>
       <section class="ask" id="ask"><div class="w split"><h2>Questions</h2><div>{ASK.map(([q, a]) => <details><summary>{q}</summary><p>{a}</p></details>)}</div></div></section>
       <section class="dawn"><DaySky at={0.62} night={0} shape={innerWidth / Math.max(innerHeight * 0.92, 640)} /><div class="w"><h2>Do it now, while you're sensible</h2><p>One minute today. A much better 2am.</p><div class="row"><button class="btn" onClick={d.connect}>Set my limit</button><button class="btn line" onClick={d.look}>See an example</button></div></div></section></main>
-    <footer class="foot"><span class="brand">Sundown</span><p>Live on BNB Testnet. Sealed with Zama.</p></footer></div>;
+    <footer class="foot"><span class="brand"><Logo /></span><p>Live on BNB Testnet. Sealed with Zama.</p></footer></div>;
 }
